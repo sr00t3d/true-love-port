@@ -32,7 +32,10 @@ You need **your own legitimate copy of the original game files**
 included here or in the files below, for copyright reasons: each one
 asks where your copy is, checks the files by size and SHA-256, and
 stops with a clear error if anything is missing or does not match.
-Nothing is downloaded and nothing is sent anywhere.
+Nothing is downloaded and nothing is sent anywhere. The game is easy
+to find preserved on the Internet Archive:
+[True Love (Windows)](https://archive.org/details/truelovewin).
+A quick Google search also turns it up easily.
 
 Three ready-made files do the work for you. They are in the
 **root of this repository**, right next to this README (sources and
@@ -351,7 +354,10 @@ português brasileiro). A tradução PT-BR própria feita para este
 port **acompanha a distribuição** (a tradução antiga da SekaiVN é
 velha e bugada e não acompanha). **Nenhum arquivo do jogo acompanha este
 repositório**: você usa a sua cópia legítima (`DATE`, `DATG`,
-`MRS`, `MIDI`, `EFF`), por direitos autorais.
+`MRS`, `MIDI`, `EFF`), por direitos autorais. O jogo é facilmente
+encontrado preservado no archive.org:
+[True Love (Windows)](https://archive.org/details/truelovewin).
+Pesquisando no Google também acha fácil.
 
 Jeito fácil, sem compilar nada (detalhe em
 [`distribuicao/`](distribuicao/README.md)): no Linux rode
