@@ -16,15 +16,14 @@ platforms, **Linux**, **Windows**, **PlayStation 3** and
 
 ## Gameplay video
 
-[![Watch the gameplay video (3:29)](docs/media/gameplay_video_thumb.png)](docs/media/truelove_gameplay_en.mp4)
-
-### [Watch / download the gameplay video (3:29, about 14 MB)](docs/media/truelove_gameplay_en.mp4)
+https://github.com/user-attachments/assets/264acddc-463e-4d00-becf-257e7bd012f0
 
 Language selector, new game, opening, schedule, shopping, a
 blackjack hand, end of day and the music room, played with mouse
-input, in English and with audio. GitHub does not embed a player
-for video files committed to a repository, so the thumbnail and
-the link above open the file (`docs/media/truelove_gameplay_en.mp4`).
+input, in English and with audio (3:29, about 8 MB). The same file
+is in the repository at
+[`docs/media/truelove_gameplay_en.mp4`](https://github.com/sr00t3d/true-love-port/raw/main/docs/media/truelove_gameplay_en.mp4)
+if you want to download it.
 
 ## Start here: playing without building anything
 
