@@ -1,0 +1,46 @@
+Código deste port: licença MIT, Copyright (c) 2026 Percio Castelo
+(texto e escopo em LICENSE). A MIT cobre só o código do port;
+nenhum direito sobre o jogo original ou seus arquivos é concedido,
+e nenhum arquivo do jogo acompanha este pacote.
+
+Tradução PT-BR própria (lang/pt-br-propria/Datebr): tradução feita
+para este port a partir do texto em inglês do jogo, incluída na
+distribuição (não
+existe outra tradução utilizável; a antiga, da SekaiVN, é velha e
+bugada e NÃO acompanha este pacote). É obra derivada do texto
+original: os direitos sobre o texto original pertencem aos seus
+detentores, este projeto não é afiliado a eles, e a tradução NÃO
+está sob a licença MIT do código nem é declarada livre de
+direitos de terceiro.
+
+Componentes de terceiros usados por este port:
+
+- SDL2 (janela, entrada, apresentação) — licença zlib.
+  Texto: THIRD_PARTY/SDL2-LICENSE.txt
+  O binário liga dinamicamente com a SDL2 do sistema; nenhuma
+  cópia da biblioteca acompanha este pacote de código-fonte.
+
+- SDL2_mixer (opcional; reprodução de música e efeitos) — licença
+  zlib. Texto: THIRD_PARTY/SDL2_mixer-LICENSE.txt
+  Ligação dinâmica e opcional; sem ela o port roda silencioso.
+
+- Open Sans Condensed SemiBold (glifos ASCII rasterizados e embutidos
+  como dados
+  em src/font_data.hpp) — SIL Open Font License 1.1.
+  Texto: THIRD_PARTY/OpenSans-LICENSE.txt
+  "Open Sans" é nome de fonte reservado dos detentores originais;
+  os glifos embutidos não são redistribuídos como fonte.
+
+- libfluidsynth (opcional; render do timbre MIDI via soundfont) —
+  LGPL-2.1-or-later. Ligação dinâmica e opcional; sem ela (ou sem
+  soundfont) o port usa o sintetizador modelo próprio. Nenhuma
+  cópia da biblioteca acompanha este pacote.
+
+- Soundfont FluidR3 GM (opcional; timbre) — MIT (Frank Wen).
+  É dependência do sistema do usuário (ex.: soundfont-fluid no
+  Arch, fluid-soundfont-gm no Debian/Ubuntu) e NÃO acompanha
+  este pacote; nenhum arquivo .sf2 está incluído.
+
+Nenhum outro código de terceiros foi identificado no repositório:
+VM, serviços, ferramentas e fixtures sintéticas são código próprio
+do projeto. Nenhum material do jogo original está incluído.

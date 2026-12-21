@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=TrueLove
+Comment=True Love Linux port (bring your own game files)
+Exec=truelove
+Icon=truelove
+Categories=Game;
+Terminal=false

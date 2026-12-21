@@ -1,0 +1,5 @@
+*.pkg
+*.self
+*.elf
+pkgfiles/
+build/

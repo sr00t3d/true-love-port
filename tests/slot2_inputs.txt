@@ -1,0 +1,18 @@
+# Cadeia verdadeira do slot 2 (nomes corretos, relatorio §19).
+# Replay: cópias descartáveis de SAVE/END em /tmp, depois
+#   truelove_dat_inspect DATE --member MENU.DAT --flow 0 --ui-trace \
+#     --input-file linux_port/tests/slot2_inputs.txt \
+#     --save-file /tmp/SAVE_run --save-end /tmp/END_run \
+#     --load-slot 2 --max-steps 40000
+# Cadeia: load slot 2 -> MENU entrada (item 0) -> 0x92 MAIN pcC=0x129f
+# (bit 239 desvia) -> 930 confissão -> ramo "amigos" -> MAIN lista de
+# 10 -> MAYUMI presente item 0 -> MAIN -> ENDING créditos -> MAIN
+# novo jogo -> TITLE (autosave slots 8/7, LOAD_PAGE NAME_L) -> poll do
+# título sem input (INPUT_QUEUE_EXHAUSTED esperado, exit 3).
+# A fila antiga (presente->lista->entrada->agenda) era da era dos nomes
+# deslocados e foi substituída; o loop de agenda não é alcançável do
+# slot 2 (VAR[10]=930 desvia o item 0 do MENU para o retorno).
+click 272,112 menu_item0
+click 184,368 escolha_930_amigos
+click 88,88 lista_mayumi
+click 184,352 presente_item0

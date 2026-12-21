@@ -1,0 +1,104 @@
+{
+ "ENCN.DAT": {
+  "anchor_pcs": [
+   18,
+   31
+  ],
+  "anchors": [
+   2,
+   15
+  ],
+  "base": 16
+ },
+ "ENCN2.DAT": {
+  "anchor_pcs": [
+   16
+  ],
+  "anchors": [
+   2
+  ],
+  "base": 14
+ },
+ "ENCR.DAT": {
+  "anchor_pcs": [
+   18,
+   31
+  ],
+  "anchors": [
+   2,
+   15
+  ],
+  "base": 16
+ },
+ "ENCX.DAT": {
+  "anchor_pcs": [
+   19,
+   32
+  ],
+  "anchors": [
+   3,
+   16
+  ],
+  "base": 16
+ },
+ "ENCX2.DAT": {
+  "anchor_pcs": [
+   17
+  ],
+  "anchors": [
+   3
+  ],
+  "base": 14
+ },
+ "ENCX3.DAT": {
+  "anchor_pcs": [
+   17
+  ],
+  "anchors": [
+   3
+  ],
+  "base": 14
+ },
+ "MAIN2.DAT": {
+  "anchor_pcs": [
+   14
+  ],
+  "anchors": [
+   0
+  ],
+  "base": 14
+ },
+ "MIX.DAT": {
+  "anchor_pcs": [
+   18,
+   30,
+   41
+  ],
+  "anchors": [
+   0,
+   12,
+   23
+  ],
+  "base": 18
+ },
+ "NEST.DAT": {
+  "anchor_pcs": [
+   14
+  ],
+  "anchors": [
+   0
+  ],
+  "base": 14
+ },
+ "PLAIN.DAT": {
+  "anchor_pcs": [
+   16,
+   29
+  ],
+  "anchors": [
+   0,
+   13
+  ],
+  "base": 16
+ }
+}

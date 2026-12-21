@@ -1,0 +1,28 @@
+#!/bin/sh
+# TrueLove Linux port — AppRun
+# Acha a pasta do jogo: --game-dir explicito, pasta ao lado do
+# AppImage, ou pasta atual. Sem arquivos, erro legivel.
+HERE=$(dirname "$(readlink -f "$0")")
+export LD_LIBRARY_PATH="$HERE/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+BIN="$HERE/usr/bin/truelove"
+for a in "$@"; do
+  case "$a" in
+    --game-dir|--game-dir=*|--help|--version|-h)
+      exec "$BIN" "$@" ;;
+  esac
+done
+if [ -n "${APPIMAGE:-}" ]; then
+  APPDIR_GAME=$(dirname "$(readlink -f "$APPIMAGE")")
+  if [ -f "$APPDIR_GAME/DATE" ] && [ -f "$APPDIR_GAME/MRS" ]; then
+    exec "$BIN" --game-dir "$APPDIR_GAME" "$@"
+  fi
+fi
+if [ -f "./DATE" ] && [ -f "./MRS" ]; then
+  exec "$BIN" "$@"
+fi
+echo "TrueLove: arquivos do jogo nao encontrados." >&2
+echo "Coloque o AppImage na mesma pasta dos arquivos do jogo" >&2
+echo "(DATE, DATG, MRS, MIDI, EFF, SAVE, END), ou rode:" >&2
+echo "  ${APPIMAGE:-$0} --game-dir /caminho/para/o/jogo" >&2
+echo "Nenhum arquivo do jogo vem dentro do AppImage; use a sua copia." >&2
+exit 2

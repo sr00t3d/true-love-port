@@ -1,0 +1,15 @@
+build/
+*.pkg
+eboot.bin
+pkg.gp4
+sce_module/
+sce_sys/param.sfo
+sce_sys/about/
+shad_game/
+captures/
+*.log
+core*
+assets/
+shad_game_vm/
+state_*/
+captures_vm_*

@@ -1,0 +1,50 @@
+# Build output
+build/
+*.o
+*.a
+*.so
+
+# Original game files — never commit (bring your own legitimate copy)
+DATE
+DATG
+MRS
+MIDI
+EFF
+SAVE
+SAVE_*
+END
+T_LOVE95.EXE
+*.DAT
+!tests/*.dat
+*.EXE
+*.sf2
+
+# User translations — never commit (SekaiVN etc.)
+lang/pt-br/Datebr
+lang/pt-br/datebr
+Datebr
+datebr
+# Exception: the port author's own PT-BR translation ships with
+# the distribution (report section 59)
+!lang/pt-br-propria/Datebr
+
+# Player state and saves
+.truelove/
+state/
+
+# Captures and extracts
+captures/
+extract*/
+*.png
+# Exception: curated README screenshots (English, no adult scenes)
+!docs/media/*.png
+# Exception: PS4/PS3 icon/background from the game title art (private repo)
+!ps4/sce_sys/*.png
+!ps3/art/*.PNG
+!ps4/art/*.png
+
+# Logs and local scratch
+*.log
+*.tar.gz
+*.sha256
+MANIFEST.sha256
