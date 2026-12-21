@@ -16,6 +16,18 @@ target.)
 
 *Resumo em português no fim deste README.*
 
+## Gameplay video
+
+[![Watch the gameplay video (3:29)](docs/media/gameplay_video_thumb.png)](docs/media/truelove_gameplay_en.mp4)
+
+### [Watch / download the gameplay video (3:29, about 14 MB)](docs/media/truelove_gameplay_en.mp4)
+
+Language selector, new game, opening, schedule, shopping, a
+blackjack hand, end of day and the music room, played with mouse
+input, in English and with audio. GitHub does not embed a player
+for video files committed to a repository, so the thumbnail and
+the link above open the file (`docs/media/truelove_gameplay_en.mp4`).
+
 ## Start here: playing without building anything
 
 You need **your own legitimate copy of the original game files**
@@ -107,7 +119,7 @@ options, and the CG and MUSIC rooms in full. That covers the route, and it is no
 fidelity. See
 [Known limitations](#known-limitations).
 
-## Screenshots and gameplay
+## Screenshots
 
 Captured from this port running on Linux, in English, at 1280x800
 (2x integer scale of the original 640x400 frame). Screenshots show
@@ -126,17 +138,6 @@ you still supply your own legitimate copy (see [Legal](#legal)).
 More screenshots (language selector, name entry, calendar, CG room
 and the rest of the route) are in
 [`docs/media/`](docs/media/).
-
-**Gameplay video** (3:29, H.264, with audio): language selector,
-new game, opening, schedule, shopping, a blackjack hand, end of
-day and the music room, played with mouse input.
-
-[![Gameplay video thumbnail](docs/media/02_title_menu_en.png)](docs/media/truelove_gameplay_en.mp4)
-
-[Watch / download the gameplay video](docs/media/truelove_gameplay_en.mp4)
-(`docs/media/truelove_gameplay_en.mp4`, about 14 MB). GitHub does
-not embed a player for video files committed to a repository, so
-the thumbnail above links to the file instead.
 
 ## Requirements (building the Linux version from source)
 
