@@ -6,72 +6,72 @@
 #include <string>
 #include <vector>
 
-// Serviço de SAVE da Fase E (FUN_0040a6b0 / FUN_0040a980).
+// Phase E SAVE service (FUN_0040a6b0 / FUN_0040a980).
 //
-// A VM nunca abre arquivos: ela recebe os hooks (loader/writer) e o
-// runtime/CLI liga um SaveService a um caminho de arquivo. O serviço
-// preserva todos os bytes fora do slot escrito e nunca toca no SAVE
-// original do usuário sem backup prévio.
+// The VM never opens files: it receives the hooks (loader/writer) and the
+// runtime/CLI binds a SaveService to a file path. The service
+// preserves every byte outside the written slot and never touches the user's
+// original SAVE without a prior backup.
 //
-// Layout do slot (1324 B), cravado em docs/save_end_layout.md:
+// Slot layout (1324 B), pinned down in docs/save_end_layout.md:
 //   [0..255] SYSVAR1, [256..511] SYSVAR2, [512..767] STAT,
 //   [768..1279] VAR u16 LE, [1280..1295] FLAG,
 //   [1296..1297] pcA u16 LE, [1298..1299] pad 0,
-//   [1300..1307] nome-A ROR-2 (8 B), [1308..1309] selector u16 LE,
+//   [1300..1307] name-A ROR-2 (8 B), [1308..1309] selector u16 LE,
 //   [1310..1311] pcB u16 LE, [1312..1313] pad 0,
-//   [1314..1321] nome-B ROR-2 (8 B), [1322..1323] pcC u16 LE.
+//   [1314..1321] name-B ROR-2 (8 B), [1322..1323] pcC u16 LE.
 
-// Serializa um slot SAVE (1324 B). Inverso exato de parseSaveGameSlot;
-// validado contra scripts/save_edit.py --verify (reencode byte-identical).
+// Serialize a SAVE slot (1324 B). Exact inverse of parseSaveGameSlot;
+// validated against scripts/save_edit.py --verify (reencode byte-identical).
 std::vector<uint8_t> serializeSaveGameSlot(const SaveGameSlot& slot);
 
-// Lê o arquivo SAVE inteiro; exige ao menos 9 slots (11916 B).
-// Bytes além dos 9 slots são preservados na escrita.
+// Read the whole SAVE file; requires at least 9 slots (11916 B).
+// Bytes beyond the 9 slots are preserved on write.
 std::vector<uint8_t> readSaveFile(const std::string& path);
-// Arquivo SAVE novo: 9 slots zerados (11916 B).
+// New SAVE file: 9 zeroed slots (11916 B).
 std::vector<uint8_t> freshSaveFile();
-// Substitui um slot no buffer do arquivo (os demais bytes intactos).
+// Replace one slot in the file buffer (the other bytes stay intact).
 void replaceSaveSlot(std::vector<uint8_t>& bytes, size_t slot,
                      const SaveGameSlot& snap);
 
-// Gravação atômica: escreve path+".tmp" no mesmo diretório e renomeia por
-// cima do original. Em falha, o arquivo original fica intacto.
-// backupFile copia o arquivo existente para path+".bak" (um único backup,
-// sobrescrito a cada gravação).
+// Atomic write: writes path+".tmp" in the same directory and renames it over
+// the original. On failure, the original file stays intact.
+// backupFile copies the existing file to path+".bak" (a single backup,
+// overwritten on each write).
 void writeFileAtomic(const std::string& path, const std::vector<uint8_t>& bytes);
 void backupFile(const std::string& path);
 
 class SaveService {
 public:
-    // endPath vazio = sem persistência do END (savebuf só vive em memória).
-    // savePath vazio = sem serviço de SAVE (só END, que no original é um
-    // arquivo independente, lido/escrito por FUN_00409e00/FUN_00409f70).
+    // empty endPath = no END persistence (savebuf lives only in memory).
+    // empty savePath = no SAVE service (END only, which in the original is a
+    // separate file, read/written by FUN_00409e00/FUN_00409f70).
     SaveService(std::string savePath, std::string endPath = "");
-    // Lê um slot; nullopt quando não há arquivo, slot inválido ou parse falho.
+    // Read a slot; nullopt when there is no file, the slot is invalid, or parsing failed.
     std::optional<SaveGameSlot> loadSlot(uint8_t slot) const;
-    // Grava o slot: cria o arquivo zerado se não existir; backup do
-    // existente + substituição atômica. NÃO escreve o END: o handler do
-    // 0x23 (FUN_0040a6b0) não chama FUN_00409f70 em nenhum caminho
-    // (C==0 só mostra a janela " Finished saving."; C!=0 encerra o
-    // turno) — varredura de chamadores E8 no binário confirma que o
-    // único chamador de FUN_00409f70 é 0x40c75e, dentro do handler do
-    // 0x53 (FUN_0040c6d0). A regra antiga do port (C==0 + savebuf sujo)
-    // estava errada e foi removida.
+    // Write the slot: creates the zeroed file if it does not exist; backup of the
+    // existing one + atomic replacement. It does NOT write the END: the
+    // 0x23 handler (FUN_0040a6b0) never calls FUN_00409f70 on any path
+    // (C==0 only shows the " Finished saving." window; C!=0 ends the
+    // turn) — a scan of E8 callers in the binary confirms that the
+    // only caller of FUN_00409f70 is 0x40c75e, inside the
+    // 0x53 handler (FUN_0040c6d0). The port's old rule (C==0 + dirty savebuf)
+    // was wrong and was removed.
     bool storeSlot(uint8_t slot, const SaveGameSlot& snap);
-    // Refresh do savebuf (FUN_00409e00): lê até 256 bytes do END para o
-    // buffer (arquivo mais curto preserva a cauda do buffer, como o
-    // ReadFile do original, cujo retorno de bytes lidos é ignorado).
-    // false = arquivo ausente/não abre (o original mostra MessageBox e
-    // retorna 0; quem decide o que fazer é o chamador: ctor ignora,
-    // 0x53 aborta, 0x54 mode 0 ignora e compara o buffer em memória).
-    // Chamadores no binário (E8): ctor da VM (0x409166, em FUN_00408ed0),
-    // 0x53 (0x40c711) e 0x54 (0x40c7bf). LOAD_GAME (FUN_0040a980) NÃO
-    // faz refresh do savebuf.
+    // savebuf refresh (FUN_00409e00): reads up to 256 bytes from the END into the
+    // buffer (a shorter file preserves the buffer tail, like the
+    // original's ReadFile, whose bytes-read return value is ignored).
+    // false = file missing/does not open (the original shows a MessageBox and
+    // returns 0; the caller decides what to do: the ctor ignores it,
+    // 0x53 aborts, 0x54 mode 0 ignores it and compares the in-memory buffer).
+    // Callers in the binary (E8): VM ctor (0x409166, in FUN_00408ed0),
+    // 0x53 (0x40c711) and 0x54 (0x40c7bf). LOAD_GAME (FUN_0040a980) does NOT
+    // refresh the savebuf.
     bool loadEnd(std::array<uint8_t, 256>& buf) const;
-    // Escrita do END (FUN_00409f70): grava os 256 bytes do savebuf.
-    // O original abre com OPEN_EXISTING: se o END não existe, a abertura
-    // falha e nada é criado (false, silencioso). Bytes além dos 256 são
-    // preservados. Backup + substituição atômica, como no SAVE.
+    // END write (FUN_00409f70): writes the 256 savebuf bytes.
+    // The original opens with OPEN_EXISTING: if the END does not exist, opening
+    // fails and nothing is created (false, silent). Bytes beyond the 256 are
+    // preserved. Backup + atomic replacement, as with the SAVE.
     bool storeEnd(const std::array<uint8_t, 256>& buf);
     const std::string& savePath() const { return savePath_; }
     const std::string& endPath() const { return endPath_; }

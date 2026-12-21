@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
-"""Varredura de regressão: --flow 0 --skip-ui em todos os membros de DATE e
-DATG, com a mesma classificação do sweep.log anterior.
+"""Regression sweep: --flow 0 --skip-ui over every DATE and DATG
+member, with the same classification as the previous sweep.log.
 
-Classificação da última linha de cada execução:
-  limite-5000: "limite de 5000 passos atingido"
-  fim-de-script: "fim de script" no detalhe final
-  erro: reservado (VM_RETURN pilha vazia virou fim de turno fiel, §19)
-  outro: qualquer outro desfecho (o detalhe final vai para a contagem)
+Classification of the last line of each run (quoted strings are
+matched against the binary output, kept verbatim):
+  limit-5000: "limit of 5000 steps reached"
+  end-of-script: "end of script" in the final detail
+  error: reserved (VM_RETURN empty stack became a faithful turn end, §19)
+  other: any other outcome (the final detail goes into the count)
 
-Uso: python3 tools/sweep_regression.py [sweep_new.log]
-Saída: contagem por (archive, desfecho) + lista de membros com erro,
-no mesmo formato do sweep.log. Exit 0 sempre (a comparação é feita por diff
-contra o log anterior, não por este script).
+Usage: python3 tools/sweep_regression.py [sweep_new.log]
+Output: count per (archive, outcome) + list of members with errors,
+in the same layout as sweep.log. Exit 0 always (the comparison is done by diff
+against the previous log, not by this script).
 """
 import collections
 import subprocess
@@ -41,31 +42,31 @@ def flow(archive, member):
         return "TIMEOUT"
 
 
-# Linhas do dump de estado final (traceControlFlow imprime o estado após o
-# detalhe de término); não são o desfecho e devem ser ignoradas na
-# classificação, senão todo desfecho que não é limite-5000 colapsa em
-# "outro: loopA=0x0 loopB=0x0".
-_DUMP_PREFIXES = ("estado final:", "  var=", "  stat=", "  flag=",
-                  "  sysvar1=", "  sysvar2=", "  savebuf=", "  salvo:",
+# Final-state dump lines (traceControlFlow prints the state after the
+# termination detail); they are not the outcome and must be ignored in
+# classification, otherwise every outcome that is not limit-5000 collapses
+# into "other: loopA=0x0 loopB=0x0".
+_DUMP_PREFIXES = ("final state:", "  var=", "  stat=", "  flag=",
+                  "  sysvar1=", "  sysvar2=", "  savebuf=", "  saved:",
                   "  loopA=")
 
 
 def classify(out):
     lines = [l for l in out.splitlines() if l.strip()
              and not l.startswith(_DUMP_PREFIXES)]
-    if "limite de 5000 passos atingido" in out:
-        return "limite-5000", None
+    if "limit of 5000 steps reached" in out:
+        return "limit-5000", None
     if not lines:
-        return "outro: (sem saída)", None
+        return "other: (no output)", None
     last = lines[-1]
-    if "fim de script" in last:
-        return "fim-de-script", None
-    if "VM_RETURN com pilha vazia" in last:
-        detail = last.split(" em 0x")[0].strip()
-        return "erro", detail
-    if "membro vazio" in out:
-        return "outro: membro vazio (entrada de índice do archive)", None
-    return "outro: " + last, None
+    if "end of script" in last:
+        return "end-of-script", None
+    if "VM_RETURN with an empty stack" in last:
+        detail = last.split(" at 0x")[0].strip()
+        return "error", detail
+    if "empty member" in out:
+        return "other: empty member (archive index entry)", None
+    return "other: " + last, None
 
 
 def main():
@@ -78,19 +79,19 @@ def main():
             out = flow(path, member)
             outcome, detail = classify(out)
             counts[(archive, outcome)] += 1
-            if outcome == "erro":
-                pc = out.split(" em 0x")[-1].strip().split()[0] if " em 0x" in out else "?"
-                errors.append((archive, member, detail + " em 0x" + pc))
+            if outcome == "error":
+                pc = out.split(" at 0x")[-1].strip().split()[0] if " at 0x" in out else "?"
+                errors.append((archive, member, detail + " at 0x" + pc))
     with open(out_path, "w") as f:
-        f.write("== contagem por desfecho (archive, desfecho) ==\n")
+        f.write("== count by outcome (archive, outcome) ==\n")
         for key in sorted(counts):
             f.write("%r %d\n" % (key, counts[key]))
-        f.write("== membros com erro/timeout (%d) ==\n" % len(errors))
+        f.write("== members with error/timeout (%d) ==\n" % len(errors))
         for archive, member, detail in sorted(errors):
             f.write("%r\n" % ((archive, member, detail),))
-    print("varredura escrita em", out_path,
-          "-", sum(counts.values()), "membros,",
-          len(errors), "com erro")
+    print("sweep written to", out_path,
+          "-", sum(counts.values()), "members,",
+          len(errors), "with errors")
     return 0
 
 

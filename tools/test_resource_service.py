@@ -1,22 +1,22 @@
 #!/usr/bin/env python3
-"""Verifica a Fase F: catálogo e carregadores de recursos.
+"""Check Phase F: resource catalog and loaders.
 
-Casos:
-  synthetic_mrs   TEST.MRS 4x2 (dims/cores/transparentes) e FX.MRS
-                  (footer FX count=1) pelo CLI --resource
-  synthetic_av    TEST.MID, SE_999.WAV e NAME_T.DAT (nametable)
-  errors          ausência e membros corrompidos/truncados geram erro
-                  explícito, sem crash (exit != 0, mensagem no stderr)
-  cache           driver C++ temporário: hit/miss, ownership
-                  (shared_ptr sobrevive à invalidação), invalidate
-  real_corpus     todos os MRS/MIDI/WAV reais resolvem pelo CLI
-                  --resource quando os archives estão no lab
-  cena_base       cena-base DATE/MAYUMI.DAT: todo recurso referenciado
+Cases:
+  synthetic_mrs   TEST.MRS 4x2 (dims/colors/transparent) and FX.MRS
+                  (FX footer count=1) via the --resource CLI
+  synthetic_av    TEST.MID, SE_999.WAV and NAME_T.DAT (nametable)
+  errors          missing and corrupt/truncated members produce an
+                  explicit error, no crash (exit != 0, message on stderr)
+  cache           temporary C++ driver: hit/miss, ownership
+                  (shared_ptr survives invalidation), invalidate
+  real_corpus     all real MRS/MIDI/WAV resolve via the --resource
+                  CLI when the archives are in the lab
+  base_scene      DATE/MAYUMI.DAT base scene: every referenced resource
                   (MG080, DG010M, DG010AA, DG120, N_WIN, M004, M014)
-                  resolve para bytes+metadados; página NAME_L pedida
-                  por LOAD_PAGE em TITLE também resolve
+                  resolves to bytes+metadata; the NAME_L page requested
+                  by LOAD_PAGE in TITLE also resolves
 
-Uso: python3 tools/make_resource_fixtures.py
+Usage: python3 tools/make_resource_fixtures.py
      cmake --build build -j2
      python3 tools/test_resource_service.py
 """
@@ -71,10 +71,10 @@ def main():
         rc, out = resource(FIXTURE, name)
         if rc == 0 or not out.strip():
             errors_ok = False
-            print("  erro esperado não veio:", name, rc, out.strip())
+            print("  expected error did not come:", name, rc, out.strip())
     check("errors", errors_ok)
 
-    # Cache/ownership via driver C++ temporário ligado ao serviço real.
+    # Cache/ownership via a temporary C++ driver linked to the real service.
     driver = r'''
 #include "resource_service.hpp"
 #include <iostream>
@@ -82,30 +82,30 @@ int main(int argc, char** argv) {
     ResourceService svc({argv[1], argv[1], argv[1], argv[1]});
     auto a = svc.loadMrs("TEST");
     auto b = svc.loadMrs("test.mrs");
-    if (!a.ok() || !b.ok()) { std::cerr << "load falhou\n"; return 1; }
-    if (a.value->get() != b.value->get()) { std::cerr << "cache não reusou\n"; return 1; }
+    if (!a.ok() || !b.ok()) { std::cerr << "load failed\n"; return 1; }
+    if (a.value->get() != b.value->get()) { std::cerr << "cache did not reuse\n"; return 1; }
     if (svc.cacheHits() != 1 || svc.cacheMisses() != 1) { std::cerr << "stats\n"; return 1; }
     if ((*a.value)->width != 4 || (*a.value)->palette[0][3] != 0) {
-        std::cerr << "metadados/paleta\n"; return 1;
+        std::cerr << "metadata/palette\n"; return 1;
     }
     svc.invalidate(ResourceKind::Mrs, "TEST.MRS");
     if (svc.cacheSize() != 0) { std::cerr << "invalidate\n"; return 1; }
     if ((*a.value)->height != 2) { std::cerr << "ownership\n"; return 1; }
     auto c = svc.loadMrs("TEST.MRS");
     if (!c.ok() || c.value->get() == a.value->get()) {
-        std::cerr << "reload após invalidate\n"; return 1;
+        std::cerr << "reload after invalidate\n"; return 1;
     }
     auto missing = svc.loadMidi("NAO_EXISTE");
     if (missing.ok() || missing.error->kind != ResourceErrorKind::NotFound) {
-        std::cerr << "notfound tipado\n"; return 1;
+        std::cerr << "typed notfound\n"; return 1;
     }
     auto corrupt = svc.loadMrs("BADBYTE.MRS");
     if (corrupt.ok() || corrupt.error->kind != ResourceErrorKind::Corrupt) {
-        std::cerr << "corrupt tipado\n"; return 1;
+        std::cerr << "typed corrupt\n"; return 1;
     }
     auto catalog = svc.catalog();
     if (!catalog.ok() || catalog.value->size() != 40) {
-        std::cerr << "catalogo sintetico\n"; return 1;
+        std::cerr << "synthetic catalog\n"; return 1;
     }
     std::cout << "cache-ok\n";
     return 0;
@@ -125,9 +125,9 @@ int main(int argc, char** argv) {
             rc, out = run([exe, FIXTURE])
         check("cache", rc == 0 and "cache-ok" in out, out.strip())
 
-    # Corpus real, quando os archives estão presentes no lab. Um driver
-    # C++ carrega tudo num processo só (o CLI por recurso releria o
-    # archive a cada invocação).
+    # Real corpus, when the archives are present in the lab. One C++
+    # driver loads everything in a single process (the per-resource CLI
+    # would re-read the archive on every invocation).
     real = {fn: os.path.join(LAB, fn) for fn in ("MRS", "MIDI", "EFF", "DATE")}
     if all(os.path.exists(p) for p in real.values()):
         driver2 = r"""
@@ -146,7 +146,7 @@ int main(int argc, char** argv) {
             case ResourceKind::Wav: ok = svc.loadWav(e.name).ok(); ++wav; break;
             case ResourceKind::Page: ok = svc.loadPage(e.name).ok(); ++page; break;
         }
-        if (!ok) { ++bad; std::cerr << "falhou: " << e.name << "\n"; }
+        if (!ok) { ++bad; std::cerr << "failed: " << e.name << "\n"; }
     }
     std::cout << "mrs=" << mrs << " midi=" << midi << " wav=" << wav
               << " page=" << page << " bad=" << bad << "\n";
@@ -178,10 +178,10 @@ int main(int argc, char** argv) {
             rc, out = resource(real[archive], name)
             if rc != 0:
                 cena_ok = False
-                print("  cena-base falhou:", archive, name, out.strip())
-        check("cena_base", cena_ok)
+                print("  base_scene failed:", archive, name, out.strip())
+        check("base_scene", cena_ok)
     else:
-        print("SKIP real_corpus/cena_base (archives ausentes no lab)")
+        print("SKIP real_corpus/base_scene (archives missing in the lab)")
 
     print(f"{sum(results)}/{len(results)} PASS")
     return 0 if all(results) else 1

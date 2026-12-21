@@ -1,15 +1,16 @@
-# TrueLove PS4 - VM inteira (OpenOrbis 0.5.4 + SDL2 do toolchain).
-# Uso: export OO_PS4_TOOLCHAIN=/caminho/PS4Toolchain && make
-# Gera IV0000-TRUL00001_00-TRUELOVEPS400000.pkg e eboot.bin.
-# O nucleo (VM/render/audio/UI/save) compila do mesmo src/ do port
-# Linux: no repo SRC_INC=../src; no lab SRC_INC=../linux_port/src.
-# Nenhum asset do jogo entra no pacote: DATE/DATG/MRS/MIDI/EFF sao
-# externos (/data/truelove/, USB ou gamefiles/ no shadPS4). A
-# traducao PT-BR propria acompanha em assets/misc/Datebr (igual a
-# distribuicao Linux), copiada no build de
+# TrueLove PS4 - full VM (OpenOrbis 0.5.4 + toolchain SDL2).
+# Usage: export OO_PS4_TOOLCHAIN=/path/to/PS4Toolchain && make
+# Produces IV0000-TRUL00001_00-TRUELOVEPS400000.pkg and eboot.bin.
+# The core (VM/render/audio/UI/save) compiles from the same src/ as
+# the Linux port: in the repo SRC_INC=../src; in the lab
+# SRC_INC=../linux_port/src.
+# No game asset enters the package: DATE/DATG/MRS/MIDI/EFF are
+# external (/data/truelove/, USB or gamefiles/ in shadPS4). The own
+# PT-BR translation ships in assets/misc/Datebr (same as the Linux
+# distribution), copied at build time from
 # DATEBR (repo: ../lang/pt-br-propria/Datebr).
-# Os modulos sce_module/*.prx e sce_sys/about/right.sprx sao
-# copiados do toolchain na hora do build, nao ficam no repo.
+# The sce_module/*.prx modules and sce_sys/about/right.sprx are
+# copied from the toolchain at build time; they do not live in the repo.
 
 TITLE       := TrueLove PS4
 VERSION     := 0.04
@@ -111,5 +112,5 @@ clean:
 
 .PHONY: all clean
 
-# PkgTool.Core (.NET) sem ICU do sistema:
+# PkgTool.Core (.NET) without system ICU:
 export DOTNET_SYSTEM_GLOBALIZATION_INVARIANT := 1

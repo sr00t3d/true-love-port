@@ -1,6 +1,6 @@
-// Recurso do executavel Windows: icone da arte do titulo
-// (gerar_icone.py, a partir de ../ps4/art/title_splash.png;
-// ver README) + versao.
+// Windows executable resource: title-art icon
+// (gerar_icone.py, from ../ps4/art/title_splash.png;
+// see README) + version.
 #include <windows.h>
 
 1 ICON "truelove.ico"

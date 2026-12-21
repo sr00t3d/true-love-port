@@ -10,28 +10,28 @@
 #include <string>
 #include <vector>
 
-// TurnEnd: o handler pôs o opcode corrente em -1 (idle) e o dispatcher
-// FUN_00409430 retorna; o host chama de novo no próximo turno/frame e a
-// execução retoma no PC já avançado (SAVE/LOAD C!=0, LOOP_JUMP,
-// LOAD_PAGE). Não é fim de script — esse é Halted (flag [0x1048]/0xff).
+// TurnEnd: the handler set the current opcode to -1 (idle) and the dispatcher
+// FUN_00409430 returns; the host calls again on the next turn/frame and
+// execution resumes at the already-advanced PC (SAVE/LOAD C!=0, LOOP_JUMP,
+// LOAD_PAGE). It is not end-of-script — that is Halted (flag [0x1048]/0xff).
 enum class VmStepKind { Executed, TurnEnd, Halted, UiWait, ContextChange, PageLoadRequest, SaveLoadRequest, SaveWriteRequest, Error };
-// Entrada da fila de input scriptado (modo determinístico).
-// hover só move o mouse (seleção por item no poll 0xad); click/rclick são
-// botões esquerdo/direito; key é Enter/Space/Escape. Cada entrada é
-// consumida por exatamente um poll/espera que ela resolve, e o consumo é
-// registrado no uiTrace do passo.
+// Scripted input queue entry (deterministic mode).
+// hover only moves the mouse (item selection in the 0xad poll); click/rclick are
+// the left/right buttons; key is Enter/Space/Escape. Each entry is
+// consumed by exactly one poll/wait that it resolves, and consumption is
+// recorded in the step's uiTrace.
 enum class InputKind { Hover, ClickLeft, ClickRight, KeyEnter, KeySpace, KeyEscape };
 struct ScriptedInput {
     InputKind kind{InputKind::Hover};
     uint16_t x{};
     uint16_t y{};
-    std::string label;  // rótulo opcional do arquivo de fila (ex.: "presente")
+    std::string label;  // optional queue-file label (e.g.: "presente")
 };
-// Item clicável do poll 0xad corrente (exposição aditiva para hosts
-// de controle): retângulo em coordenadas de jogo, âncora
-// de salto e evento que habilita o item. enabled é o mesmo teste de
-// evento do hit-test (FUN_00404920/70) no momento do poll. Só leitura:
-// não muda semântica, trace nem consumo de entrada.
+// Clickable item in the current 0xad poll (additive exposure for control
+// hosts): rectangle in game coordinates, jump anchor
+// and the event that enables the item. enabled is the same event test as
+// the hit-test (FUN_00404920/70) at poll time. Read-only:
+// it changes neither semantics, trace, nor input consumption.
 struct PollItemInfo {
     int x1{}, y1{}, x2{}, y2{};
     int anchor{};
@@ -39,12 +39,12 @@ struct PollItemInfo {
     int type{};
     bool enabled{};
 };
-// Pedido de renderização emitido por um opcode de desenho (Fase H).
-// A VM nunca desenha: ela decodifica os operandos fiéis ao handler e o
-// runtime (RenderService) resolve o recurso e compõe os pixels. Campos
-// não usados por um kind ficam zerados. ops/extra são os operandos do
-// 0x36 já dereferenciados (FUN_0040eef0) e alinhados como no prólogo
-// (op#1/op#5 & ~7); b2/b3/b4 são os bytes escalares do frame.
+// Render request emitted by a drawing opcode (Phase H).
+// The VM never draws: it decodes the operands faithfully to the handler and the
+// runtime (RenderService) resolves the resource and composes the pixels. Fields
+// unused by a kind stay zeroed. ops/extra are the 0x36 operands already
+// dereferenced (FUN_0040eef0) and aligned as in the prologue
+// (op#1/op#5 & ~7); b2/b3/b4 are the frame's scalar bytes.
 enum class RenderKind {
     ClearScreens, ShowBg, PaletteFadeBlack, SpriteLoad, RefreshDisplay,
     DisplayGroup, FxTableLoad, FxRenderPass, Rectangle, AnimStart,
@@ -55,36 +55,36 @@ enum class RenderKind {
 };
 struct RenderRequest {
     RenderKind kind{RenderKind::RefreshDisplay};
-    std::string name;          // membro MRS/skin, quando há
-    int mode{};                // subop/modo do handler
+    std::string name;          // MRS/skin member, when there is one
+    int mode{};                // handler subop/mode
     int flags{};
     int color{};
-    int x{}, y{}, w{}, h{};    // retângulo/posição resolvidos
-    std::array<int, 6> ops{};  // 0x36: op#1..op#6 dereferenciados
-    std::array<int, 3> extra{};// 0x36 frames de 22 B: s1/s2/s3
-    int b2{}, b3{}, b4{};      // 0x36: bytes escalares (b3 é morto)
-    std::vector<uint8_t> body; // corpo cru, p/ auditoria/fixtures
+    int x{}, y{}, w{}, h{};    // resolved rectangle/position
+    std::array<int, 6> ops{};  // 0x36: op#1..op#6 dereferenced
+    std::array<int, 3> extra{};// 0x36 22 B frames: s1/s2/s3
+    int b2{}, b3{}, b4{};      // 0x36: scalar bytes (b3 is dead)
+    std::vector<uint8_t> body; // raw body, for audit/fixtures
 };
-// Pedido de áudio emitido por um opcode de som (Fase I, pseudos
-// 0x40c810..0x40cdf0). A VM nunca toca som: decodifica operandos e
-// gates FLAG (store obj+0x14: 7=MIDI ligado, 10=MIDI suprimido,
-// 14=PCM ligado, 4=bypass do prefixo "SE") e o AudioService executa.
-// loopByte é o byte gravado em DAT+0xc8 antes do waveOutWrite
-// (0x64 byte5, 0x65 byte4, 0x67 constante 1); o leitor desse campo
-// (callback waveOut) não está nos pseudos — "loop" é leitura modelo.
+// Audio request emitted by a sound opcode (Phase I, pseudos
+// 0x40c810..0x40cdf0). The VM never plays sound: it decodes operands and
+// FLAG gates (store obj+0x14: 7=MIDI on, 10=MIDI suppressed,
+// 14=PCM on, 4="SE" prefix bypass) and the AudioService executes.
+// loopByte is the byte written to DAT+0xc8 before waveOutWrite
+// (0x64 byte5, 0x65 byte4, 0x67 constant 1); that field's reader
+// (waveOut callback) is not in the pseudos — "loop" is a model reading.
 enum class AudioKind {
     MidiSetVolume, MidiLoad, MidiPlay, MidiStop,
     WavLoad, WavPlay, SeSetup, SeStart
 };
 struct AudioRequest {
     AudioKind kind{AudioKind::MidiStop};
-    std::string name;       // membro MIDI/WAV/SE, quando há
-    int slot{-1};           // slot WAV (0x64 byte6 / 0x65 byte5)
-    int volume{};           // 0x60: constante 500 do handler
-    int loopByte{};         // DAT+0xc8 (modelo: loop do PCM)
+    std::string name;       // MIDI/WAV/SE member, when there is one
+    int slot{-1};           // WAV slot (0x64 byte6 / 0x65 byte5)
+    int volume{};           // 0x60: the handler's constant 500
+    int loopByte{};         // DAT+0xc8 (model: PCM loop)
     bool playNow{};         // 0x61 byte0==0 / 0x64 byte0==0
-    bool enabled{true};     // gate FLAG do handler passou
-    std::vector<uint8_t> body; // operandos crus após o nome
+    bool enabled{true};     // the handler's FLAG gate passed
+    std::vector<uint8_t> body; // raw operands after the name
 };
 struct VmStep {
     VmStepKind kind{VmStepKind::Executed};
@@ -98,22 +98,22 @@ struct VmStep {
     uint16_t choiceX{};
     uint16_t choiceY{};
     bool saveEndsTurn{};
-    // Handler pôs op=-1 ([0x1044]) neste passo (auditoria TurnEnd,
-    // relatorio §28). Independente de kind: ContextChange/UiWait
-    // resolvido podem encerrar o turno sem virar kind TurnEnd.
+    // The handler set op=-1 ([0x1044]) in this step (TurnEnd audit,
+    // report §28). Independent of kind: a resolved ContextChange/UiWait
+    // can end the turn without becoming kind TurnEnd.
     bool turnEnd{};
     bool saveShowsDialog{};
     // Member name consumed by the runtime's bounded name reader on context ops.
     std::string contextMember;
     std::string detail;
-    // Instrumentação UI/mouse: linha estruturada key=value,
-    // sem timestamp, para replay determinístico byte-idêntico. Vazia em
-    // passos que não são de UI/mouse. member é o membro no início do passo.
+    // UI/mouse instrumentation: structured key=value line,
+    // with no timestamp, for byte-identical deterministic replay. Empty on
+    // steps that are not UI/mouse. member is the member at the start of the step.
     std::string member;
     std::string uiTrace;
-    std::optional<RenderRequest> render;  // opcode de desenho (Fase H)
-    std::optional<AudioRequest> audio;    // opcode de som (Fase I)
-    int inputConsumed{-1};  // índice na fila scriptada, -1 = nenhum
+    std::optional<RenderRequest> render;  // drawing opcode (Phase H)
+    std::optional<AudioRequest> audio;    // sound opcode (Phase I)
+    int inputConsumed{-1};  // index in the scripted queue, -1 = none
     bool uiMatch{};
 };
 
@@ -122,16 +122,16 @@ struct VmStep {
 class ScriptVM {
 public:
     ScriptVM(const DatScript& script, size_t entryEvent);
-    // Entrada do membro (buffer + bytecodeBase, como o loader
-    // FUN_00409c00 deixa [0x1054]): executa o prólogo antes da âncora 0.
+    // Member entry point (buffer + bytecodeBase, as the loader
+    // FUN_00409c00 leaves [0x1054]): executes the prologue before anchor 0.
     explicit ScriptVM(const DatScript& script);
     VmStep step(bool skipUi = false);
 private:
     VmStep stepImpl(bool skipUi);
 public:
-    // Snapshot de pausa (Fase K): estado completo da VM num ponto de
-    // espera, para o host pausar/retomar sem perder contexto. Não inclui
-    // hooks (loaders/writers) nem a fila de input do host.
+    // Pause snapshot (Phase K): complete VM state at a wait
+    // point, so the host can pause/resume without losing context. It does not include
+    // hooks (loaders/writers) or the host's input queue.
     struct Snapshot {
         DatScript script; std::string currentMember, mainMember, altMember;
         bool altActive{}; size_t pc{};
@@ -149,7 +149,7 @@ public:
         std::string winctxText; std::vector<uint8_t> winctxBody;
         uint8_t displayMode88{}, windowPhase{}, activeWindow{};
         std::string pendingSeName;
-        // Fase 1: os 7 opcodes antes sem modelo.
+        // Phase 1: the 7 previously unmodeled opcodes.
         std::array<uint8_t,3> textTriplet{};
         std::array<bool,256> windowEnable{}, windowDrawn{};
         std::array<std::array<int,3>,256> choiceLayout{};
@@ -161,55 +161,55 @@ public:
     };
     Snapshot snapshot() const;
     void restoreSnapshot(const Snapshot& snap);
-    // Teto de segurança das pilhas (Fase K): o corpus nunca passa de
-    // dezenas; script hostil/corrompido vira erro explícito em vez de
-    // crescer sem limite. Não é semântica do engine (pilha fixa lá).
+    // Stack safety cap (Phase K): the corpus never goes beyond
+    // a few dozen; a hostile/corrupted script becomes an explicit error instead of
+    // growing without limit. It is not engine semantics (fixed stack there).
     static constexpr size_t kMaxStackDepth = 4096;
-    // Load completo de um slot já lido, como o 0x24 com C==0: restaura
-    // stores (sem FLAG) e carrega o membro selecionado na entrada, com
-    // contexto de retorno nomeA/pcC. Usado pelo inspetor (--load-slot)
-    // para re-derivar cadeias a partir de um SAVE sem script chamador.
+    // Complete load of an already-read slot, like 0x24 with C==0: restores the
+    // stores (without FLAG) and loads the selected member at its entry point, with
+    // a nameA/pcC return context. Used by the inspector (--load-slot)
+    // to re-derive chains from a SAVE with no calling script.
     VmStep loadSavedSlot(const SaveGameSlot& state, uint8_t slot);
     // Runtime/UI callback counterpart of the original parent-context push.
     // The parent stack is deliberately separate from CALL_EVENT returns.
     void pushParentContextReturn(size_t returnPc);
     // Deliver a resolved click to the two-target interaction installed by 0xa6.
     VmStep selectClickTarget(bool secondary = false);
-    // Restores persistent stores from a SAVE slot, como FUN_0040a980.
-    // Quirk verificado no pseudo: após ler VAR o handler dá seek +0x10 e
-    // pula o bloco FLAG — FLAG é gravado pelo 0x23 mas NUNCA restaurado
-    // pelo 0x24; em sessão ele só muda por 0x4d. A cauda (pcA/pcB/pcC,
-    // nomes, selector) também é restaurada: pcA/pcB voltam para os
-    // endereços de loop [0x105c]/[0x1060] e pcC/nomes ficam em
-    // savedContext_ para a retomada de membro/PC (ver applyLoadedSlot).
+    // Restores persistent stores from a SAVE slot, as FUN_0040a980 does.
+    // Quirk verified in the pseudo: after reading VAR the handler seeks +0x10 and
+    // skips the FLAG block — FLAG is written by 0x23 but NEVER restored
+    // by 0x24; within a session it only changes via 0x4d. The tail (pcA/pcB/pcC,
+    // names, selector) is also restored: pcA/pcB go back to the
+    // loop addresses [0x105c]/[0x1060] and pcC/names stay in
+    // savedContext_ for member/PC resumption (see applyLoadedSlot).
     void restoreSaveState(const SaveGameSlot& state);
     const SaveGameSlot& savedContext() const { return savedContext_; }
-    // Snapshot do estado atual para gravar um slot (0x23): stores + cauda.
-    // pcA/pcB NÃO são o PC corrente: são os endereços de loop salvos por
-    // 0x14 (FUN_0040a160) em [0x105c]/[0x1060] — 0 quando nenhum 0x14
-    // rodou no contexto. pcC é o PC de retorno do 0x52 ([0x1068]).
+    // Snapshot of the current state to write a slot (0x23): stores + tail.
+    // pcA/pcB are NOT the current PC: they are the loop addresses saved by
+    // 0x14 (FUN_0040a160) at [0x105c]/[0x1060] — 0 when no 0x14
+    // ran in the context. pcC is the 0x52 return PC ([0x1068]).
     SaveGameSlot snapshotSaveState() const;
-    // Endereços de loop correntes ([0x105c]/[0x1060], 0 = nenhum).
+    // Current loop addresses ([0x105c]/[0x1060], 0 = none).
     size_t loopPcA() const { return loopPcA_; }
     size_t loopPcB() const { return loopPcB_; }
-    // Hooks do serviço de SAVE (Fase E). A VM nunca abre arquivos: o
-    // runtime/CLI liga um SaveService aqui. Sem hooks, 0x23/0x24
-    // continuam emitindo SaveWriteRequest/SaveLoadRequest, como antes.
+    // SAVE service hooks (Phase E). The VM never opens files: the
+    // runtime/CLI binds a SaveService here. Without hooks, 0x23/0x24
+    // keep emitting SaveWriteRequest/SaveLoadRequest, as before.
     using SaveSlotLoader = std::function<std::optional<SaveGameSlot>(uint8_t slot)>;
     using SaveSlotWriter = std::function<bool(uint8_t slot, const SaveGameSlot& snap)>;
     void setSaveSlotLoader(SaveSlotLoader loader) { saveLoader_ = std::move(loader); }
     void setSaveSlotWriter(SaveSlotWriter writer) { saveWriter_ = std::move(writer); }
-    // Hooks do END/savebuf (FUN_00409e00 refresh / FUN_00409f70 escrita).
-    // Semântica cravada nos pseudos + varredura de chamadores E8 no
-    // binário: refresh só no ctor da VM, no 0x53 com
-    // mode!=1,2 e no 0x54 mode 0; escrita só no fim do 0x53 (todos os
-    // modos, exceto refresh falho no caminho mode!=1,2). SAVE_GAME
-    // (0x23) nunca escreve o END e LOAD_GAME (0x24) nunca faz refresh.
-    // Ligar o loader faz o refresh inicial (o ctor chama FUN_00409e00
-    // logo após alocar o savebuf e ignora o retorno; buffer do port
-    // nasce zerado, o do original é malloc sem inicializar).
-    // Sem hooks, o savebuf vive só em memória: refresh é no-op e a
-    // persistência não acontece (modo parcial do tracer/sweep).
+    // END/savebuf hooks (FUN_00409e00 refresh / FUN_00409f70 write).
+    // Semantics pinned down in the pseudos + a scan of E8 callers in the
+    // binary: refresh only in the VM ctor, in 0x53 with
+    // mode!=1,2 and in 0x54 mode 0; write only at the end of 0x53 (all
+    // modes, except a failed refresh on the mode!=1,2 path). SAVE_GAME
+    // (0x23) never writes the END and LOAD_GAME (0x24) never refreshes.
+    // Binding the loader does the initial refresh (the ctor calls FUN_00409e00
+    // right after allocating the savebuf and ignores the return value; the port's buffer
+    // starts zeroed, the original's is uninitialized malloc).
+    // Without hooks, the savebuf lives only in memory: refresh is a no-op and
+    // persistence does not happen (tracer/sweep partial mode).
     using EndLoader = std::function<bool(std::array<uint8_t, 256>& buf)>;
     using EndWriter = std::function<bool(const std::array<uint8_t, 256>& buf)>;
     bool setEndLoader(EndLoader loader) {
@@ -240,18 +240,18 @@ public:
     const std::array<uint8_t, 256>& stats() const { return stats_; }
     const std::array<uint16_t, 256>& vars() const { return vars_; }
     const std::array<uint8_t, 16>& flags() const { return flags_; }
-    // Enable de som do host (Fase I): FLAG[7]=MIDI, FLAG[14]=PCM.
-    // Nenhum script do corpus liga esses flags (só FLAG[10]=0 no
-    // TITLE); no original quem liga é a configuração/prompt de som
-    // do aplicativo antes da VM. O host do port faz o mesmo aqui.
+    // Host sound enable (Phase I): FLAG[7]=MIDI, FLAG[14]=PCM.
+    // No corpus script sets those flags (only FLAG[10]=0 in
+    // TITLE); in the original they are set by the application's sound
+    // configuration/prompt before the VM. The port's host does the same here.
     void setAudioEnable(bool midi, bool pcm) {
         flags_[7]=midi?1:0; flags_[14]=pcm?1:0;
     }
-    // Feedback do backend PCM para os gates fiéis ao pseudo: 0x66
-    // espera (PC-=2, TurnEnd, retry) se o waveOut está ocupado
-    // (FUN_004149d0); 0x64/0x65/0x67 só evitam o TurnEnd quando o
-    // waveOutWrite enfileira (retorno != 0). Default: livre e ok
-    // (backend silencioso/offline nunca bloqueia a VM).
+    // PCM backend feedback for the pseudo-faithful gates: 0x66
+    // waits (PC-=2, TurnEnd, retry) if waveOut is busy
+    // (FUN_004149d0); 0x64/0x65/0x67 only avoid TurnEnd when
+    // waveOutWrite queues (return != 0). Default: free and ok
+    // (a silent/offline backend never blocks the VM).
     void setPcmBusy(bool busy) { pcmBusy_=busy; }
     bool pcmBusy() const { return pcmBusy_; }
     void setAudioPlayOk(bool ok) { audioPlayOk_=ok; }
@@ -259,33 +259,33 @@ public:
     const std::array<uint8_t, 256>& saveBuffer() const { return saveBuffer_; }
     uint16_t clipMinX() const { return clipMinX_; }
     uint16_t clipMinY() const { return clipMinY_; }
-    // Posição simulada do mouse para o hit-test do 0xae (FUN_0040e8b0):
-    // grava [0x1018]/[0x101c] (clip-min), o ponto testado contra a região.
+    // Simulated mouse position for the 0xae hit-test (FUN_0040e8b0):
+    // writes [0x1018]/[0x101c] (clip-min), the point tested against the region.
     void setMousePos(uint16_t x, uint16_t y) { clipMinX_=x; clipMinY_=y; mousePosSet_=true; }
     bool mousePosSet() const { return mousePosSet_; }
-    // Fila de cliques simulados: cada match do 0xae "consome" o clique
-    // atual e move o mouse para o próximo da fila (modela o jogador
-    // clicando em regiões sucessivas). Sem match, o mouse fica parado
-    // (o loop do script volta a testar, como o jogo real a cada tick).
+    // Simulated click queue: each 0xae match "consumes" the current
+    // click and moves the mouse to the next one in the queue (modeling the player
+    // clicking successive regions). With no match, the mouse stays put
+    // (the script loop tests again, as the real game does every tick).
     void setMouseClicks(const std::vector<std::pair<uint16_t,uint16_t>>& clicks) {
         if(clicks.empty()) return;
         mouseClicks_=clicks; mouseClickIdx_=0;
         clipMinX_=clicks[0].first; clipMinY_=clicks[0].second; mousePosSet_=true;
     }
-    // Fila de input scriptado: liga o modo determinístico de UI/mouse.
-    // Nesse modo --skip-ui não é usado: janelas de texto (0x70/0x71, que no
-    // handler original retornam 1 e só registram a janela) avançam com log
-    // estruturado, e cada poll de input (0xad) / teste de região (0xae sem
-    // mouse) consome exatamente uma entrada da fila. Fila esgotada num poll
-    // vira UiWait com diagnóstico exato, nunca avanço cego.
+    // Scripted input queue: enables deterministic UI/mouse mode.
+    // In this mode --skip-ui is not used: text windows (0x70/0x71, which in the
+    // original handler return 1 and only record the window) advance with a structured
+    // log, and each input poll (0xad) / region test (0xae without a
+    // mouse) consumes exactly one queue entry. A queue exhausted at a poll
+    // becomes UiWait with an exact diagnostic, never a blind advance.
     void setInputQueue(const std::vector<ScriptedInput>& inputs) {
         inputQueue_=inputs; inputIdx_=0; inputQueueMode_=true;
     }
     bool inputQueueMode() const { return inputQueueMode_; }
-    // Modo interativo (Fase G): a camada de UI entrega eventos
-    // reais um a um, pelos mesmos pontos que a fila scriptada alimenta.
-    // pushInput liga o modo de fila sem apagar o que já foi consumido;
-    // o índice de consumo continua monotônico para o trace comparar.
+    // Interactive mode (Phase G): the UI layer delivers real events
+    // one by one, through the same points the scripted queue feeds.
+    // pushInput enables queue mode without erasing what was already consumed;
+    // the consumption index stays monotonic so traces can be compared.
     void enableInputQueueMode() { inputQueueMode_=true; }
     void pushInput(const ScriptedInput& in) {
         inputQueueMode_=true;
@@ -297,30 +297,30 @@ public:
     const std::string& wavArchiveName() const { return wavArchiveName_; }
     uint16_t boundsOriginX() const { return boundsOriginX_; }
     uint16_t boundsOriginY() const { return boundsOriginY_; }
-    // Estado WINCTX ativo modelado (FUN_0040cf10/0040cf70): 0x70 marca
-    // phoneMode=1, 0x71 phoneMode=0 e cursor (x, y-2); ambos ativam a
-    // janela, zeram a fase e transplantam a continuação. Texto é o
-    // corpo legível sanitizado, para a camada de UI exibir/coletar.
+    // Modeled active WINCTX state (FUN_0040cf10/0040cf70): 0x70 sets
+    // phoneMode=1, 0x71 phoneMode=0 and cursor (x, y-2); both activate the
+    // window, zero the phase and transplant the continuation. The text is the
+    // sanitized readable body, for the UI layer to display/collect.
     bool winctxActive() const { return winctxActive_; }
     bool winctxPhoneMode() const { return winctxPhoneMode_; }
     int winctxCursorX() const { return winctxCursorX_; }
     int winctxCursorY() const { return winctxCursorY_; }
     const std::string& winctxText() const { return winctxText_; }
-    // Corpo cru do stream WINCTX (mini-ISA FUN_00407bc0): para 0x70/0x76
-    // é o corpo inteiro; para 0x71, o corpo após x/y. O renderizador
-    // executa esse stream; winctxText_ é só o campo sanitizado do trace.
+    // Raw WINCTX stream body (mini-ISA FUN_00407bc0): for 0x70/0x76
+    // it is the whole body; for 0x71, the body after x/y. The renderer
+    // executes that stream; winctxText_ is only the trace's sanitized field.
     const std::vector<uint8_t>& winctxBody() const { return winctxBody_; }
     uint32_t winctxRegisterCount() const { return winctxRegisterCount_; }
-    // Pedido de warp do cursor (0xab, FUN_0040e6c0: SetCursorPos na
-    // janela do jogo + x/y deref). A camada de UI consome e limpa.
+    // Cursor warp request (0xab, FUN_0040e6c0: SetCursorPos at the
+    // game window + x/y deref). The UI layer consumes and clears it.
     bool cursorWarpPending() const { return cursorWarpPending_; }
     uint16_t cursorWarpX() const { return cursorWarpX_; }
     uint16_t cursorWarpY() const { return cursorWarpY_; }
     void clearCursorWarp() { cursorWarpPending_=false; }
-    // Itens do poll 0xad em que a VM está esperando (fila esgotada).
-    // currentPollWaiting() só é true nessa espera exata; ao resolver o
-    // poll (confirmar/cancelar/item/fallthrough) volta a false, para o
-    // host nunca desenhar foco de uma tela que já saiu.
+    // Items of the 0xad poll the VM is waiting on (queue exhausted).
+    // currentPollWaiting() is only true during that exact wait; once the
+    // poll resolves (confirm/cancel/item/fallthrough) it goes back to false, so the
+    // host never draws focus for a screen that has already left.
     const std::vector<PollItemInfo>& currentPollItems() const {
         return currentPollItems_;
     }
@@ -332,8 +332,8 @@ public:
     size_t inputsRemaining() const { return inputQueue_.size()-inputIdx_; }
     uint16_t mouseX() const { return clipMinX_; }
     uint16_t mouseY() const { return clipMinY_; }
-    // Bits SYSVAR1 usados na cadeia do slot 2 (239: ver relatorio §19;
-    // 250 é o gate das regiões de mouse do MENU/MIKAE).
+    // SYSVAR1 bits used in the slot-2 chain (239: see report §19;
+    // 250 is the gate for the MENU/MIKAE mouse regions).
     bool sysvar1Bit(unsigned bit) const {
         return bit<2048 && ((sysvar1_[bit/8]>>(bit%8))&1);
     }
@@ -360,7 +360,7 @@ public:
     const std::array<uint16_t, 2>& clickJumpTargets() const { return clickJumpTargets_; }
     uint8_t clickInteractionMode() const { return clickInteractionMode_; }
     uint32_t pendingClickResult() const { return pendingClickResult_; }
-    // Fase 1: estado dos 7 opcodes modelados do binário.
+    // Phase 1: state of the 7 opcodes modeled from the binary.
     const std::array<uint8_t,3>& textTriplet() const { return textTriplet_; }
     bool windowEnable(uint8_t slot) const { return windowEnable_[slot]; }
     bool windowDrawn(uint8_t slot) const { return windowDrawn_[slot]; }
@@ -397,17 +397,17 @@ private:
     std::vector<ContextFrame> contextFrames_;
     size_t savedReturnPc_{};
     bool hasSavedReturn_{};
-    // Restauração completa de um slot carregado (0x24, C==0): carrega o
-    // membro selecionado (selector 0 -> nomeA; 1 -> nomeB) e retoma a
-    // execução NA ENTRADA do membro (buffer + bytecodeBase, como o loader
-    // FUN_00409c00 deixa [0x1054]) — NÃO em pcA/pcB. Os stores restaurados
-    // guiam os desvios do membro até a cena certa; pcA/pcB voltam a ser os
-    // endereços de loop (restaurados por restoreSaveState) e pcC/nomeA
-    // voltam a ser o contexto de retorno do 0x52 (o próximo 0x92 volta
-    // para nomeA/pcC). Também limpa as pilhas CALL_EVENT e de contexto —
-    // os PCs guardados nelas apontam para o membro anterior, substituído
-    // pelo load (desvio documentado do original, que não toca nas pilhas;
-    // ver FINAL_STATUS.md).
+    // Complete restoration of a loaded slot (0x24, C==0): loads the
+    // selected member (selector 0 -> nameA; 1 -> nameB) and resumes
+    // execution AT THE MEMBER ENTRY POINT (buffer + bytecodeBase, as the loader
+    // FUN_00409c00 leaves [0x1054]) — NOT at pcA/pcB. The restored stores
+    // guide the member's branches to the right scene; pcA/pcB become the
+    // loop addresses again (restored by restoreSaveState) and pcC/nameA
+    // become the 0x52 return context again (the next 0x92 returns
+    // to nameA/pcC). It also clears the CALL_EVENT and context stacks —
+    // the PCs stored in them point into the previous member, replaced
+    // by the load (a documented deviation from the original, which does not touch the stacks;
+    // see FINAL_STATUS.md).
     VmStep applyLoadedSlot(const SaveGameSlot& slot, VmStep r);
     // active script, records the name in the slot the original loader uses
     // and resets PC to bytecodeBase. Ok = loaded; NotFound = loader could not
@@ -442,23 +442,23 @@ private:
     std::array<uint8_t, 256> saveBuffer_{};
     EndLoader endLoader_;
     EndWriter endWriter_;
-    // Endereços de loop [0x105c] (contexto A) e [0x1060] (contexto B):
-    // o PC do próprio 0x14, salvo por FUN_0040a160; 0 = nenhum. O 0x29
-    // salta para cá; 0x50/0x51 zeram; 0x23 grava e 0x24 restaura.
+    // Loop addresses [0x105c] (context A) and [0x1060] (context B):
+    // the 0x14's own PC, saved by FUN_0040a160; 0 = none. 0x29
+    // jumps here; 0x50/0x51 zero them; 0x23 writes and 0x24 restores.
     size_t loopPcA_{};
     size_t loopPcB_{};
-    // Âncora salva 0x10/0xa0 (FUN_0040a020/0040e010, extraído do binário):
-    // +0x1088 PC do corpo, +0x108c camada texto,
-    // +0x1090 camada overlay. O 0x15 reinstala a lista salva; a conclusão
-    // da choice estado 1 empurra savedAnchorPc_-2 na pilha parental.
+    // Saved 0x10/0xa0 anchor (FUN_0040a020/0040e010, extracted from the binary):
+    // +0x1088 body PC, +0x108c text layer,
+    // +0x1090 overlay layer. 0x15 reinstalls the saved list; completion
+    // of choice state 1 pushes savedAnchorPc_-2 onto the parent stack.
     size_t savedAnchorPc_{};
     bool textAnchor_{};
     bool overlayAnchor_{};
-    // 0x1b WRITE_DATAFILE_STRING (FUN_0040a600): registros por slot.
+    // 0x1b WRITE_DATAFILE_STRING (FUN_0040a600): records per slot.
     std::array<std::string, 256> datafile_{};
-    // 0x9d DISPLAY_SURFACES_ALLOC (FUN_0040df80): superfícies extras.
+    // 0x9d DISPLAY_SURFACES_ALLOC (FUN_0040df80): extra surfaces.
     int extraSurfaces_{};
-    // 0x97 WAV_ARCHIVE_OPEN (FUN_0040dac0): container WAV corrente.
+    // 0x97 WAV_ARCHIVE_OPEN (FUN_0040dac0): current WAV container.
     std::string wavArchiveName_;
     SaveSlotLoader saveLoader_;
     SaveSlotWriter saveWriter_;
@@ -477,7 +477,7 @@ private:
     std::string currentPollMember_;
     size_t currentPollPc_{};
     bool inputQueueMode_{false};
-    uint16_t boundsOriginX_{}; // [0x1034] (0xac SET_BOUNDS_MIN; 0 ocorrências no corpus)
+    uint16_t boundsOriginX_{}; // [0x1034] (0xac SET_BOUNDS_MIN; 0 occurrences in the corpus)
     uint16_t boundsOriginY_{}; // [0x1038]
     bool winctxActive_{};
     bool winctxPhoneMode_{};
@@ -513,21 +513,21 @@ private:
     std::array<uint16_t, 2> clickJumpTargets_{};
     uint8_t clickInteractionMode_{};
     uint32_t pendingClickResult_{};
-    std::string pendingSeName_;   // [0x1094..0x109c] do 0x66
+    std::string pendingSeName_;   // [0x1094..0x109c] from 0x66
     std::array<bool, 256> wavSlotLoaded_{}; // handles this+0x10a0+slot*4
     bool pcmBusy_{false};
     bool audioPlayOk_{true};
-    // 0x1a: bytes em WINCTX-texto (DAT+0xd8) +0x7c/+0x80/+0x84.
+    // 0x1a: bytes in text WINCTX (DAT+0xd8) +0x7c/+0x80/+0x84.
     std::array<uint8_t,3> textTriplet_{};
-    // 0x85: WINCTX[slot]+0x28 enable; +0x2c desenhado (flush 0x80/0x81).
+    // 0x85: WINCTX[slot]+0x28 enable; +0x2c drawn (flush 0x80/0x81).
     std::array<bool,256> windowEnable_{};
     std::array<bool,256> windowDrawn_{};
-    // 0x86: WINCTX[slot]+0x58/+0x5c/+0x60 = x/y/modo (4084f0).
+    // 0x86: WINCTX[slot]+0x58/+0x5c/+0x60 = x/y/mode (4084f0).
     std::array<std::array<int,3>,256> choiceLayout_{};
-    // 0xaa: VM+0x103c..0x1042, sem consumidor no binário (dead store).
+    // 0xaa: VM+0x103c..0x1042, no consumer in the binary (dead store).
     std::array<uint16_t,4> regionBounds2_{};
-    // 0xa8/0xa9: objeto mouse (DAT+0x100) +0x84 base, +0x88 frame,
-    // +0x8c contagem, +0x90 período ms (-1 = estático, 4074e0).
+    // 0xa8/0xa9: mouse object (DAT+0x100) +0x84 base, +0x88 frame,
+    // +0x8c count, +0x90 period ms (-1 = static, 4074e0).
     std::string cursorLoadName_;
     int cursorLoadBase_{}, cursorLoadCount_{};
     int cursorBase_{}, cursorFrame_{}, cursorCount_{};

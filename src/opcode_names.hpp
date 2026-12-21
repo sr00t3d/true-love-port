@@ -7,7 +7,7 @@ static const std::unordered_map<unsigned, std::string> opcodeNames = {
     {0x13, "POP_PARENT_CTX"},
     {0x14, "SAVE_LOOP_ADDR"},
     {0x15, "RESTORE_SAVED_PAGE"},
-    {0x16, "16nome?"},
+    {0x16, "16name?"},
     {0x17, "17?"},
     {0x18, "18_LOAD_PAGE_EN"},
     {0x19, "19_LOAD_PAGE_DE"},

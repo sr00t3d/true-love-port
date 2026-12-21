@@ -402,9 +402,9 @@ external file; a translation in `lang/pt-br-propria/` or
 the language selector. Packaging lives in
 `packaging/appimage/`.
 
-Em português: coloque o AppImage na mesma pasta dos arquivos do
-jogo e execute, ou use `--game-dir`. Nenhum asset do jogo vai
-dentro do AppImage; a tradução PT-BR própria vai embutida.
+In short: put the AppImage in the same folder as the game files
+and run it, or use `--game-dir`. No game asset goes
+inside the AppImage; the port's own PT-BR translation is embedded.
 
 The AppImage icon is extracted statically from your own
 `T_LOVE95.EXE` at build time (`packaging/appimage/extract_icon.py`);

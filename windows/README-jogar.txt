@@ -54,18 +54,18 @@ work of the original script; rights over the original text
 belong to its holders (see the project NOTICE).
 
 ----------------------------------------------------------------
-Resumo em portugues
--------------------
-Port nativo do True Love (1995) para Windows, mesmo motor do
-port Linux. Nenhum arquivo do jogo acompanha o pacote: copie
-os seus arquivos legitimos (DATE, DATG, MRS, MIDI, EFF) para a
-pasta "gamefiles" e clique duas vezes em TrueLove.exe. O
-seletor oferece English / Portugues (BR) / Deutsch; a traducao
-PT-BR propria ja vem incluida. Nao copie SAVE/END: o save
-nasce em %APPDATA%\TrueLove na primeira execucao e so e
-escrito la; os originais nunca sao alterados. Controles:
-mouse clica e avanca o dialogo, clique direito cancela/abre o
-menu, Enter/Espaco confirma, Esc cancela, Ctrl+Q sai, F11
-tela cheia, M mudo. Musica MIDI pelo sintetizador FM/OPL
-proprio do port, sem soundfont. O executavel nao e assinado:
-o SmartScreen pode avisar na primeira execucao.
+Summary
+-------
+Native Windows port of True Love (1995), same engine as the
+Linux port. No game file ships with the package: copy your own
+legitimate files (DATE, DATG, MRS, MIDI, EFF) into the
+"gamefiles" folder and double-click TrueLove.exe. The selector
+offers English / Portugues (BR) / Deutsch; the own PT-BR
+translation is already included. Do not copy SAVE/END: the save
+is born in %APPDATA%\TrueLove on first run and is only written
+there; the originals are never modified. Controls: the mouse
+clicks and advances the dialogue, right-click cancels/opens the
+menu, Enter/Space confirms, Esc cancels, Ctrl+Q quits, F11
+fullscreen, M mute. MIDI music through the port's own FM/OPL
+synth, no soundfont. The executable is not signed: SmartScreen
+may warn on first run.

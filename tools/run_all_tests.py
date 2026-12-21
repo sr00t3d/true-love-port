@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
-"""Portão de qualidade (Fase K): build + suíte + sweep.
+"""Quality gate (Phase K): build + suite + sweep.
 
-Um comando só, resumo verde/vermelho por item, exit != 0 se algo
-falhar. Testes que precisam do binário SDL (app/ui) são pulados com
-aviso explícito quando o build não tem SDL2 — nunca contam como
-passados.
+One single command, green/red summary per item, exit != 0 if anything
+fails. Tests that need the SDL binary (app/ui) are skipped with an
+explicit warning when the build has no SDL2 — they never count as
+passed.
 
-Uso:
-  python3 tools/run_all_tests.py            # build + tudo
-  python3 tools/run_all_tests.py --no-build # só testes + sweep
-  python3 tools/run_all_tests.py --fuzz     # + fuzzing de robustez
-  python3 tools/run_all_tests.py --soundfont CAMINHO|none
-      # cenário de timbre (§29): repassa TRUELOVE_SOUNDFONT a todos
-      # os testes; sem a opção, vale a detecção automática da GM.
-      # Fallback: --soundfont /inexistente (ou none).
+Usage:
+  python3 tools/run_all_tests.py            # build + everything
+  python3 tools/run_all_tests.py --no-build # tests + sweep only
+  python3 tools/run_all_tests.py --fuzz     # + robustness fuzzing
+  python3 tools/run_all_tests.py --soundfont PATH|none
+      # timbre scenario (§29): passes TRUELOVE_SOUNDFONT to all
+      # tests; without the option, automatic GM detection applies.
+      # Fallback: --soundfont /inexistente (or none).
 """
 import os
 import subprocess
@@ -51,9 +51,9 @@ def run(label, cmd, env=None):
     dt = time.time() - t0
     tail = (p.stdout + p.stderr).strip().splitlines()
     if p.returncode == 77:
-        print(f"[pulado] {label} ({dt:.1f}s) — sem arquivos do jogo")
+        print(f"[skipped] {label} ({dt:.1f}s) — no game files")
         return True
-    print(f"[{'ok' if p.returncode == 0 else 'FALHA'}] {label} "
+    print(f"[{'ok' if p.returncode == 0 else 'FAIL'}] {label} "
           f"({dt:.1f}s)" + (f" — {tail[-1]}" if tail else ""))
     if p.returncode != 0:
         for line in tail[-15:]:
@@ -66,15 +66,15 @@ def main():
     if "--soundfont" in args:
         i = args.index("--soundfont")
         if i + 1 >= len(args):
-            print("--soundfont exige CAMINHO|none")
+            print("--soundfont requires PATH|none")
             return 2
         os.environ["TRUELOVE_SOUNDFONT"] = args[i + 1]
-        print(f"cenário soundfont: TRUELOVE_SOUNDFONT={args[i + 1]}")
+        print(f"soundfont scenario: TRUELOVE_SOUNDFONT={args[i + 1]}")
     elif os.environ.get("TRUELOVE_SOUNDFONT"):
-        print("cenário soundfont: TRUELOVE_SOUNDFONT="
+        print("soundfont scenario: TRUELOVE_SOUNDFONT="
               + os.environ["TRUELOVE_SOUNDFONT"])
     else:
-        print("cenário soundfont: detecção automática")
+        print("soundfont scenario: automatic detection")
     ok = True
     if "--no-build" not in args:
         ok &= run("build", ["cmake", "-S", ".", "-B", "build",
@@ -86,17 +86,17 @@ def main():
         ok &= run("vm_selftest", [selftest])
     for label, script, needs_sdl in TESTS:
         if needs_sdl and not has_sdl:
-            print(f"[pulado] {label} — build sem SDL2 (binário truelove "
-                  "ausente); rode no notebook para validar")
+            print(f"[skipped] {label} — build without SDL2 (truelove binary "
+                  "missing); run on the notebook to validate")
             continue
         ok &= run(label, [sys.executable, os.path.join("tools", script)])
-    # Sweep comparado byte a byte com a referência vigente (só com os
-    # arquivos do jogo e a referência; fora do lab ele pula).
+    # Sweep compared byte for byte with the current reference (only with the
+    # game files and the reference; outside the lab it skips).
     if not (os.path.exists(os.path.join(ROOT, "..", "DATE")) and
             os.path.exists(os.path.join(ROOT, "sweep_after_slot2re.log"))):
-        print("[pulado] sweep — sem arquivos do jogo/referência "
-              "(pacote de distribuição)")
-        print("SUÍTE", "VERDE" if ok else "VERMELHA")
+        print("[skipped] sweep — no game files/reference "
+              "(distribution package)")
+        print("SUITE", "GREEN" if ok else "RED")
         return 0 if ok else 1
     sweep_out = os.path.join(ROOT, "build", "sweep_new.log")
     if run("sweep", [sys.executable,
@@ -104,16 +104,16 @@ def main():
                      sweep_out]):
         ref = os.path.join(ROOT, "sweep_after_slot2re.log")
         same = open(sweep_out, "rb").read() == open(ref, "rb").read()
-        print(f"[{'ok' if same else 'FALHA'}] sweep_diff — "
-              + ("byte-idêntico a sweep_after_slot2re.log" if same
-                 else "DIFERE de sweep_after_slot2re.log"))
+        print(f"[{'ok' if same else 'FAIL'}] sweep_diff — "
+              + ("byte-identical to sweep_after_slot2re.log" if same
+                 else "DIFFERS from sweep_after_slot2re.log"))
         ok &= same
     else:
         ok = False
     if "--fuzz" in args:
         ok &= run("fuzz", [sys.executable,
                            os.path.join("tools", "test_fuzz_robustness.py")])
-    print("SUÍTE", "VERDE" if ok else "VERMELHA")
+    print("SUITE", "GREEN" if ok else "RED")
     return 0 if ok else 1
 
 

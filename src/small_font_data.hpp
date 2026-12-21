@@ -1,9 +1,9 @@
-// Fonte pequena com alfa para rotulos de grafico sobrepostos
-// (secao 57): Open Sans Condensed SemiBold (SIL OFL 1.1, mesma
-// licenca da fonte de dialogo) rasterizada em 15 px e 13 px com
-// cobertura por pixel quantizada em 4 bits. Desenho 1:1 com
-// mistura alfa, sem reducao de glifo. Glifo 12x20, topo na
-// linha 0 da caixa (acento incluso), cedilha ate a linha 19.
+// Small alpha font for overlaid chart labels
+// (section 57): Open Sans Condensed SemiBold (SIL OFL 1.1, same
+// license as the dialogue font) rasterized at 15 px and 13 px with
+// per-pixel coverage quantized to 4 bits. Drawn 1:1 with
+// alpha blending, no glyph downscaling. 12x20 glyph, top on
+// row 0 of the box (accent included), cedilla down to row 19.
 #pragma once
 #include <array>
 #include <cstdint>
@@ -400,9 +400,9 @@ inline constexpr std::array<std::array<uint8_t, 132>, 191> kSmall13Alpha = {{
 {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,29,27,64,0,0,0,1,1,0,0,0,0,201,4,241,0,0,0,140,8,192,0,0,0,79,27,128,0,0,0,14,95,64,0,0,0,10,190,0,0,0,0,6,251,0,0,0,0,2,247,0,0,0,0,3,243,0,0,0,0,42,208,0,0,0,0,174,64,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},
 }};
 
-// Fonte 10 px para o painel de status (secao 58): a caixa do
-// rotulo tem 43 px ate o separador e APARÊNCIA nao cabe em
-// 13 px sem vazar sobre a moldura ou o numero.
+// 10 px font for the status panel (section 58): the label
+// box is 43 px up to the separator and APARÊNCIA does not fit at
+// 13 px without spilling over the frame or the number.
 inline constexpr std::array<uint8_t, 191> kSmall10Advance = {
 2,2,4,5,4,7,5,2,3,3,4,4,2,3,2,4,4,4,4,4,4,4,4,4,4,4,2,2,4,4,4,3,7,5,5,5,5,4,4,6,6,2,2,5,4,7,6,6,5,6,5,4,4,5,5,7,4,4,4,3,4,3,5,5,3,4,5,4,5,4,3,4,5,2,2,4,2,7,5,5,5,5,3,4,3,5,4,6,4,4,3,4,4,4,4,2,2,4,4,6,4,4,4,5,8,3,5,4,1,8,5,4,4,3,3,3,5,5,2,2,3,3,5,8,8,8,3,5,5,5,5,5,5,7,5,4,4,4,4,2,2,2,2,5,6,6,6,6,6,6,4,6,5,5,5,5,4,5,5,4,4,4,4,4,4,7,4,4,4,4,4,2,2,2,2,5,5,5,5,5,5,5,4,5,5,5,5,5,4,5,4 };
 inline constexpr std::array<std::array<uint8_t, 132>, 191> kSmall10Alpha = {{

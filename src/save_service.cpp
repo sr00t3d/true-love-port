@@ -9,13 +9,13 @@
 namespace fs = std::filesystem;
 
 namespace {
-// u16 LE, como o SAVE no disco.
+// u16 LE, as in the SAVE on disk.
 void putLe16(std::vector<uint8_t>& b, size_t p, uint16_t v) {
     b[p] = uint8_t(v & 0xff);
     b[p + 1] = uint8_t((v >> 8) & 0xff);
 }
-// Nome no disco: ROR-2 por byte, 8 B com NUL de preenchimento
-// (inverso de decodeName em save_reader.cpp; espelha encode_name de
+// Name on disk: ROR-2 per byte, 8 B with NUL padding
+// (inverse of decodeName in save_reader.cpp; mirrors encode_name in
 // scripts/save_edit.py).
 void putName(std::vector<uint8_t>& b, size_t p, const std::string& name) {
     for (size_t i = 0; i < 8; ++i) {
@@ -25,7 +25,7 @@ void putName(std::vector<uint8_t>& b, size_t p, const std::string& name) {
 }
 std::vector<uint8_t> readWholeFile(const std::string& path) {
     std::ifstream f(path, std::ios::binary);
-    if (!f) throw std::runtime_error("não foi possível abrir: " + path);
+    if (!f) throw std::runtime_error("could not open: " + path);
     return std::vector<uint8_t>((std::istreambuf_iterator<char>(f)), {});
 }
 } // namespace
@@ -53,7 +53,7 @@ std::vector<uint8_t> serializeSaveGameSlot(const SaveGameSlot& slot) {
 std::vector<uint8_t> readSaveFile(const std::string& path) {
     auto bytes = readWholeFile(path);
     if (bytes.size() < kSaveSlotCount * kSaveSlotSize)
-        throw std::runtime_error("arquivo SAVE truncado (esperados 9 slots de 1324 bytes)");
+        throw std::runtime_error("truncated SAVE file (expected 9 slots of 1324 bytes)");
     return bytes;
 }
 
@@ -62,9 +62,9 @@ std::vector<uint8_t> freshSaveFile() {
 }
 
 void replaceSaveSlot(std::vector<uint8_t>& bytes, size_t slot, const SaveGameSlot& snap) {
-    if (slot >= kSaveSlotCount) throw std::runtime_error("slot SAVE fora do intervalo 0..8");
+    if (slot >= kSaveSlotCount) throw std::runtime_error("SAVE slot outside the range 0..8");
     if (bytes.size() < kSaveSlotCount * kSaveSlotSize)
-        throw std::runtime_error("arquivo SAVE truncado (esperados 9 slots de 1324 bytes)");
+        throw std::runtime_error("truncated SAVE file (expected 9 slots of 1324 bytes)");
     const auto serialized = serializeSaveGameSlot(snap);
     std::memcpy(bytes.data() + slot * kSaveSlotSize, serialized.data(), kSaveSlotSize);
 }
@@ -73,18 +73,18 @@ void writeFileAtomic(const std::string& path, const std::vector<uint8_t>& bytes)
     const std::string tmp = path + ".tmp";
     {
         std::ofstream f(tmp, std::ios::binary | std::ios::trunc);
-        if (!f) throw std::runtime_error("não foi possível escrever: " + tmp);
+        if (!f) throw std::runtime_error("could not write: " + tmp);
         f.write(reinterpret_cast<const char*>(bytes.data()), std::streamsize(bytes.size()));
         f.flush();
-        if (!f) throw std::runtime_error("falha ao escrever: " + tmp);
+        if (!f) throw std::runtime_error("failed to write: " + tmp);
     }
     std::error_code ec;
     fs::rename(tmp, path, ec);
     if (ec) {
-        // Filesystem do PS4 (e o shadPS4) recusa rename por cima de
-        // arquivo existente em alguns caminhos: remove o destino e
-        // tenta de novo antes de desistir. No Linux o primeiro
-        // rename já resolve e este caminho não roda.
+        // The PS4 filesystem (and shadPS4) refuses to rename over an
+        // existing file on some paths: remove the destination and
+        // try again before giving up. On Linux the first
+        // rename already succeeds and this path never runs.
         std::error_code ec2;
         fs::remove(path, ec2);
         ec.clear();
@@ -93,29 +93,29 @@ void writeFileAtomic(const std::string& path, const std::vector<uint8_t>& bytes)
     if (ec) {
         std::error_code ec2;
         fs::remove(tmp, ec2);
-        throw std::runtime_error("não foi possível substituir atomicamente: " + path);
+        throw std::runtime_error("could not replace atomically: " + path);
     }
 }
 
 void backupFile(const std::string& path) {
     std::error_code ec;
     if (!fs::exists(path, ec)) return;
-    // copy_file com overwrite_existing falha no filesystem do PS4
-    // quando o .bak já existe (provado no shadPS4:
-    // primeiro autosave ok, segundo SAVE_GAME falhava). Remover o
-    // .bak antes mantém o mesmo resultado no Linux.
+    // copy_file with overwrite_existing fails on the PS4 filesystem
+    // when the .bak already exists (proven on shadPS4:
+    // first autosave ok, second SAVE_GAME failed). Removing the
+    // .bak first keeps the same result on Linux.
     std::error_code ec2;
     fs::remove(path + ".bak", ec2);
-    // Cópia manual: fs::copy_file consulta symlink (readlink), que o
-    // lv2 do PS3 não tem; o resultado é o mesmo no Linux/PS4.
+    // Manual copy: fs::copy_file queries symlinks (readlink), which the
+    // PS3 lv2 does not have; the result is the same on Linux/PS4.
     std::ifstream in(path, std::ios::binary);
     std::ofstream out(path + ".bak", std::ios::binary | std::ios::trunc);
     if (!in || !out)
-        throw std::runtime_error("não foi possível criar backup: " + path + ".bak");
+        throw std::runtime_error("could not create backup: " + path + ".bak");
     out << in.rdbuf();
     out.flush();
     if (!out)
-        throw std::runtime_error("não foi possível criar backup: " + path + ".bak");
+        throw std::runtime_error("could not create backup: " + path + ".bak");
 }
 
 SaveService::SaveService(std::string savePath, std::string endPath)
@@ -154,8 +154,8 @@ bool SaveService::loadEnd(std::array<uint8_t, 256>& buf) const {
     try {
         const auto bytes = readWholeFile(endPath_);
         const size_t n = std::min(bytes.size(), buf.size());
-        // END vazio: memcpy com data() nulo é UB (achado do fuzzing
-        // UBSan da Fase K); refresh de 0 bytes preserva o buffer.
+        // Empty END: memcpy with a null data() is UB (found by the Phase K
+        // UBSan fuzzing); a 0-byte refresh preserves the buffer.
         if (n > 0) std::memcpy(buf.data(), bytes.data(), n);
         return true;
     } catch (const std::exception&) {
@@ -167,7 +167,7 @@ bool SaveService::storeEnd(const std::array<uint8_t, 256>& buf) {
     if (endPath_.empty()) return false;
     try {
         std::error_code ec;
-        // OPEN_EXISTING do original: END ausente não é criado.
+        // The original's OPEN_EXISTING: a missing END is not created.
         if (!fs::exists(endPath_, ec)) return false;
         auto bytes = readWholeFile(endPath_);
         backupFile(endPath_);

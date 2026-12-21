@@ -1,46 +1,46 @@
-Código deste port: licença MIT, Copyright (c) 2026 Percio Castelo
-(texto e escopo em LICENSE). A MIT cobre só o código do port;
-nenhum direito sobre o jogo original ou seus arquivos é concedido,
-e nenhum arquivo do jogo acompanha este pacote.
+Code of this port: MIT license, Copyright (c) 2026 Percio Castelo
+(text and scope in LICENSE). The MIT license covers only the port's
+code; no rights over the original game or its files are granted,
+and no game file accompanies this package.
 
-Tradução PT-BR própria (lang/pt-br-propria/Datebr): tradução feita
-para este port a partir do texto em inglês do jogo, incluída na
-distribuição (não
-existe outra tradução utilizável; a antiga, da SekaiVN, é velha e
-bugada e NÃO acompanha este pacote). É obra derivada do texto
-original: os direitos sobre o texto original pertencem aos seus
-detentores, este projeto não é afiliado a eles, e a tradução NÃO
-está sob a licença MIT do código nem é declarada livre de
-direitos de terceiro.
+The port's own PT-BR translation (lang/pt-br-propria/Datebr): a
+translation made for this port from the game's English text,
+included in the distribution (there
+is no other usable translation; the old one, by SekaiVN, is
+outdated and buggy and does NOT accompany this package). It is a
+derivative work of the original text: the rights over the original
+text belong to its holders, this project is not affiliated with
+them, and the translation is NOT under the MIT license of the code,
+nor is it declared free of third-party rights.
 
-Componentes de terceiros usados por este port:
+Third-party components used by this port:
 
-- SDL2 (janela, entrada, apresentação) — licença zlib.
-  Texto: THIRD_PARTY/SDL2-LICENSE.txt
-  O binário liga dinamicamente com a SDL2 do sistema; nenhuma
-  cópia da biblioteca acompanha este pacote de código-fonte.
+- SDL2 (window, input, presentation) — zlib license.
+  Text: THIRD_PARTY/SDL2-LICENSE.txt
+  The binary links dynamically against the system SDL2; no
+  copy of the library accompanies this source-code package.
 
-- SDL2_mixer (opcional; reprodução de música e efeitos) — licença
-  zlib. Texto: THIRD_PARTY/SDL2_mixer-LICENSE.txt
-  Ligação dinâmica e opcional; sem ela o port roda silencioso.
+- SDL2_mixer (optional; music and effects playback) — zlib
+  license. Text: THIRD_PARTY/SDL2_mixer-LICENSE.txt
+  Dynamic and optional linking; without it the port runs silent.
 
-- Open Sans Condensed SemiBold (glifos ASCII rasterizados e embutidos
-  como dados
-  em src/font_data.hpp) — SIL Open Font License 1.1.
-  Texto: THIRD_PARTY/OpenSans-LICENSE.txt
-  "Open Sans" é nome de fonte reservado dos detentores originais;
-  os glifos embutidos não são redistribuídos como fonte.
+- Open Sans Condensed SemiBold (ASCII glyphs rasterized and embedded
+  as data
+  in src/font_data.hpp) — SIL Open Font License 1.1.
+  Text: THIRD_PARTY/OpenSans-LICENSE.txt
+  "Open Sans" is a reserved font name of the original holders;
+  the embedded glyphs are not redistributed as a font.
 
-- libfluidsynth (opcional; render do timbre MIDI via soundfont) —
-  LGPL-2.1-or-later. Ligação dinâmica e opcional; sem ela (ou sem
-  soundfont) o port usa o sintetizador modelo próprio. Nenhuma
-  cópia da biblioteca acompanha este pacote.
+- libfluidsynth (optional; rendering the MIDI timbre via soundfont) —
+  LGPL-2.1-or-later. Dynamic and optional linking; without it (or
+  without a soundfont) the port uses its own model synthesizer. No
+  copy of the library accompanies this package.
 
-- Soundfont FluidR3 GM (opcional; timbre) — MIT (Frank Wen).
-  É dependência do sistema do usuário (ex.: soundfont-fluid no
-  Arch, fluid-soundfont-gm no Debian/Ubuntu) e NÃO acompanha
-  este pacote; nenhum arquivo .sf2 está incluído.
+- FluidR3 GM soundfont (optional; timbre) — MIT (Frank Wen).
+  It is a dependency of the user's system (e.g. soundfont-fluid on
+  Arch, fluid-soundfont-gm on Debian/Ubuntu) and does NOT accompany
+  this package; no .sf2 file is included.
 
-Nenhum outro código de terceiros foi identificado no repositório:
-VM, serviços, ferramentas e fixtures sintéticas são código próprio
-do projeto. Nenhum material do jogo original está incluído.
+No other third-party code was identified in the repository:
+the VM, services, tools and synthetic fixtures are the project's
+own code. No material from the original game is included.

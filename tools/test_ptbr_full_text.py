@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""Camada de texto completo pt-br (secao 66): rota real headless.
+"""pt-br full-text layer (section 66): real headless route.
 
-A rota da sala (slot da lista -> MAIN) desenha a escolha
-"meu quarto" (MAIN pc=0x1179), um dos 229 corpos encurtados:
-em pt-br a camada substitui na exibicao (log RENDER ptbr_full);
-em ingles, alemao e na traducao SekaiVN (--translation-dir
-lang/pt-br) a camada nao dispara. SAVE gravado na rota pt-br
-carrega em ingles no mesmo ponto e vice-versa, e os bytes do
-SAVE apos a mesma rota sao identicos entre idiomas (a camada
-nunca toca VM/script/SAVE). Originais intactos, estado temporario.
+The room route (list slot -> MAIN) draws the "meu quarto" choice
+(MAIN pc=0x1179), one of the 229 shortened bodies: in pt-br the
+layer substitutes it for display (RENDER ptbr_full log); in
+English, German and the SekaiVN translation (--translation-dir
+lang/pt-br) the layer does not trigger. A SAVE written on the pt-br
+route loads in English at the same point and vice versa, and the
+SAVE bytes after the same route are identical across languages (the
+layer never touches VM/script/SAVE). Originals intact, temporary state.
 
-Uso: python3 tools/test_ptbr_full_text.py
+Usage: python3 tools/test_ptbr_full_text.py
 """
 import glob
 import hashlib
@@ -67,38 +67,38 @@ def main():
     game = [os.path.join(LAB, n) for n in
             ("DATE", "DATG", "MRS", "MIDI", "EFF", "SAVE", "END")]
     if not all(os.path.exists(p) for p in game):
-        print("SKIP sem arquivos do jogo")
+        print("SKIP no game files")
         return 77
     if not os.path.exists(BIN):
-        print("não encontrado (build sem SDL2?):", BIN)
+        print("not found (build without SDL2?):", BIN)
         return 1
     orig = {n: sha(os.path.join(LAB, n)) for n in
             ("DATE", "DATG", "SAVE", "END")}
     results = []
     with tempfile.TemporaryDirectory() as td:
-        # pt-br: camada dispara na escolha da sala.
+        # pt-br: layer triggers on the room choice.
         st_pt = os.path.join(td, "pt")
         rc, out_pt, caps_pt = run_app(
             st_pt, EV_ROOM, extra=["--language", "pt-br"])
         results.append(check(
-            "pt-br rota sala: ptbr_full MAIN meu quarto",
+            "pt-br room route: ptbr_full MAIN meu quarto",
             rc == 0 and "RENDER ptbr_full member=MAIN pc=4473" in out_pt
             and "text=meu_quarto" in out_pt and len(caps_pt) >= 1,
             out_pt))
-        # en/de: mesma rota, camada nunca dispara.
+        # en/de: same route, layer never triggers.
         st_en = os.path.join(td, "en")
         rc, out_en, _ = run_app(st_en, EV_ROOM,
                                 extra=["--language", "en"])
         results.append(check(
-            "en rota sala: sem camada, my room",
+            "en room route: no layer, my room",
             rc == 0 and "ptbr_full" not in out_en
             and "text=my_room" in out_en, out_en))
         rc, out_de, _ = run_app(os.path.join(td, "de"), EV_ROOM,
                                 extra=["--language", "de"])
         results.append(check(
-            "de rota sala: sem camada",
+            "de room route: no layer",
             rc == 0 and "ptbr_full" not in out_de, out_de))
-        # SekaiVN (lang/pt-br): texto esperado nao casa, sem camada.
+        # SekaiVN (lang/pt-br): expected text does not match, no layer.
         sekai = os.path.join(LAB, "lang", "pt-br")
         if os.path.exists(os.path.join(sekai, "Datebr")):
             rc, out_sk, _ = run_app(
@@ -106,17 +106,17 @@ def main():
                 extra=["--language", "pt-br",
                        "--translation-dir", sekai])
             results.append(check(
-                "SekaiVN rota sala: sem camada",
+                "SekaiVN room route: no layer",
                 rc == 0 and "ptbr_full" not in out_sk, out_sk))
-        # SAVE apos a mesma rota: bytes identicos pt-br vs en.
+        # SAVE after the same route: identical bytes pt-br vs en.
         save_pt = os.path.join(st_pt, "SAVE")
         save_en = os.path.join(st_en, "SAVE")
         results.append(check(
-            "SAVE mesma rota identico pt-br/en",
+            "SAVE same route identical pt-br/en",
             os.path.exists(save_pt) and os.path.exists(save_en)
             and sha(save_pt) == sha(save_en)))
-        # Save feito em pt-br carrega em en no mesmo ponto (agenda
-        # slot 0 confirma), e o de en carrega em pt-br.
+        # A save made in pt-br loads in en at the same point (agenda
+        # slot 0 confirms), and the en one loads in pt-br.
         rc, out_cross_en, _ = run_app(
             st_pt, EV_AGENDA,
             extra=["--language", "en", "--load-slot", "0"])
@@ -133,11 +133,11 @@ def main():
             rc == 0 and "poll_confirm" in out_cross_pt
             and "var230=1" in out_cross_pt, out_cross_pt))
     results.append(check(
-        "originais intactos",
+        "originals intact",
         all(sha(os.path.join(LAB, n)) == h for n, h in orig.items())))
     print("---")
     n_ok = sum(1 for r in results if r)
-    print("%d/%d casos PASS" % (n_ok, len(results)))
+    print("%d/%d cases PASS" % (n_ok, len(results)))
     return 0 if n_ok == len(results) else 1
 
 

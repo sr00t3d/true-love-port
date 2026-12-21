@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Timbre fm-opl (frente timbre): FM 2-op estilo OPL3.
+"""fm-opl timbre (timbre front): OPL3-style 2-op FM.
 
-Casos (headless, fixture sintética, sem dispositivo de áudio):
-  a) --timbre fm-opl renderiza com backend=fm-opl, hash estável
-     entre execuções e diferente do modelo e da soundfont
-  b) --timbre modelo mantém o backend modelo explícito
-  c) --bgm-stream fm-opl: stream byte-idêntico ao render inteiro
-     (igual=1), loop íntegro
-  d) --timbre inválido é erro, não fallback silencioso
-Uso: python3 tools/test_timbre_fm.py
+Cases (headless, synthetic fixture, no audio device):
+  a) --timbre fm-opl renders with backend=fm-opl, hash stable
+     across runs and different from the model and the soundfont
+  b) --timbre modelo keeps the explicit model backend
+  c) --bgm-stream fm-opl: stream byte-identical to the full render
+     (equal=1), loop intact
+  d) invalid --timbre is an error, not a silent fallback
+Usage: python3 tools/test_timbre_fm.py
 """
 import os
 import re
@@ -51,21 +51,21 @@ def main():
         h = lambda s: (re.search(r"hash=([0-9a-f]+)", s) or [None, ""])[1]
         ok &= check("fm_render_backend",
                     rc1 == 0 and "backend=fm-opl" in fm1, fm1)
-        ok &= check("fm_hash_estavel",
+        ok &= check("fm_hash_stable",
                     rc2 == 0 and h(fm1) and h(fm1) == h(fm2), fm2)
-        ok &= check("fm_difere_modelo",
+        ok &= check("fm_differs_from_model",
                     rc3 == 0 and "backend=modelo" in md and
                     h(md) != h(fm1), md)
         rc, out = run([BIN, "--bgm-stream", FIXTURE_MIDI, "M004.MID",
                        "--timbre", "fm-opl"])
-        ok &= check("fm_stream_igual_sync",
+        ok &= check("fm_stream_equals_sync",
                     rc == 0 and "backend=fm-opl" in out and
-                    "igual=1" in out and "loop_ok=1" in out, out)
+                    "equal=1" in out and "loop_ok=1" in out, out)
         rc, out = run([BIN, "--midi-render", FIXTURE_MIDI, "M004.MID",
                        os.path.join(tmp, "x.wav") + ":1",
                        "--timbre", "exato1995"])
-        ok &= check("timbre_invalido_erro", rc != 0, out)
-    print("OK" if ok else "FALHOU")
+        ok &= check("invalid_timbre_error", rc != 0, out)
+    print("OK" if ok else "FAILED")
     return 0 if ok else 1
 
 

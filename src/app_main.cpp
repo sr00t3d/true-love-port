@@ -1,24 +1,24 @@
-// TrueLove — aplicação jogável (Fase J).
+// TrueLove — playable application (Phase J).
 //
-// Um binário só: VM de scripts real + UiService (mouse/teclado reais)
-// + RenderService (cena 640x400) + AudioService (MIDI/WAV, loop de
-// BGM contínuo via SDL2_mixer quando presente) + SaveService.
+// A single binary: real script VM + UiService (real mouse/keyboard)
+// + RenderService (640x400 scene) + AudioService (MIDI/WAV, continuous
+// BGM loop via SDL2_mixer when present) + SaveService.
 //
-// Estado do jogador: NUNCA escreve nos SAVE/END originais. Na primeira
-// execução copia SAVE/END do diretório do jogo para o diretório de
-// estado (padrão ~/.local/share/truelove) e só escreve lá, com .bak e
-// escrita atômica do SaveService. Arquivos de estado existentes nunca
-// são sobrescritos pela inicialização.
+// Player state: NEVER writes to the original SAVE/END. On first
+// run it copies SAVE/END from the game directory to the state
+// directory (default ~/.local/share/truelove) and only writes there, with .bak and
+// SaveService's atomic write. Existing state files are never
+// overwritten by startup.
 //
-// Uso:
+// Usage:
 //   truelove [--game-dir DIR] [--state-dir DIR] [--script DATE|DATG]
 //            [--load-slot N] [--no-audio]
-//            [--events arquivo] [--capture-prefix PREFIXO]
+//            [--events file] [--capture-prefix PREFIX]
 //            [--max-frames N]
-// Sem --events: interativo. Mouse clica, Enter/Espaço confirma, Esc
-// cancela (semântica do engine), Ctrl+Q ou fechar a janela sai.
-// Com --events: injeta eventos (coordenadas de janela) pela fila real
-// do SDL e sai ao esgotar — prova headless com SDL_VIDEODRIVER=dummy.
+// Without --events: interactive. Mouse clicks, Enter/Space confirms, Esc
+// cancels (engine semantics), Ctrl+Q or closing the window quits.
+// With --events: injects events (window coordinates) through SDL's real
+// queue and exits when they run out — headless proof with SDL_VIDEODRIVER=dummy.
 #include "audio_service.hpp"
 #include "music_player.hpp"
 #include "dat_reader.hpp"
@@ -50,55 +50,55 @@ static constexpr const char* kVersion = "0.1.37";
 
 static void usage() {
     std::cout <<
-        "TrueLove (port Linux) " << kVersion << " — uso:\n"
+        "TrueLove (port Linux) " << kVersion << " — usage:\n"
         "  truelove [--game-dir DIR] [--state-dir DIR]\n"
         "           [--script DATE|DATG] [--language en|de|pt-br]\n"
         "           [--translation-dir DIR] [--selector|--no-selector]\n"
         "           [--load-slot N] [--no-audio]\n"
-        "           [--events arquivo] [--capture-prefix PREFIXO]\n"
+        "           [--events file] [--capture-prefix PREFIX]\n"
         "           [--max-frames N] [--fullscreen] [--integer-scale]\n"
-        "           [--volume 0-100] [--mute] [--soundfont CAMINHO|none]\n"
+        "           [--volume 0-100] [--mute] [--soundfont PATH|none]\n"
         "           [--timbre auto|soundfont|modelo|fm-opl]\n"
-        "  --game-dir   pasta com DATE/DATG/MRS/MIDI/EFF/SAVE/END\n"
-        "               (padrão: pasta atual)\n"
-        "  --state-dir  pasta do SAVE/END do jogador\n"
-        "               (padrão: ~/.local/share/truelove)\n"
-        "  --script     DATE (inglês) ou DATG (alemão); padrão DATE\n"
-        "  --language   en, de (DATG) ou pt-br (tradução própria\n"
-        "               incluída na distribuição; o DATE original\n"
-        "               nunca é tocado). Sem --language,\n"
-        "               abertura interativa mostra o seletor de idioma\n"
-        "  --selector   força o seletor (inclusive com --events)\n"
-        "  --no-selector  pula o seletor (automação); usa a última\n"
-        "               escolha salva ou inglês\n"
-        "  --translation-dir  pasta da tradução PT-BR: procura\n"
-        "               Datebr/datebr/Date/DATE nela (nesta ordem).\n"
-        "               Sem ela, procura lang/pt-br-propria/ na pasta\n"
-        "               do jogo, a tradução própria embutida na\n"
-        "               distribuição (relativa ao executável),\n"
-        "               lang/pt-br/, TRUELOVE_TRANSLATION_DIR e\n"
-        "               Datebr/datebr solto.\n"
-        "               Voltar à tradução anterior: --translation-dir\n"
+        "  --game-dir   folder with DATE/DATG/MRS/MIDI/EFF/SAVE/END\n"
+        "               (default: current folder)\n"
+        "  --state-dir  folder for the player's SAVE/END\n"
+        "               (default: ~/.local/share/truelove)\n"
+        "  --script     DATE (English) or DATG (German); default DATE\n"
+        "  --language   en, de (DATG) or pt-br (custom translation\n"
+        "               included in the distribution; the original DATE\n"
+        "               is never touched). Without --language,\n"
+        "               an interactive launch shows the language selector\n"
+        "  --selector   force the selector (even with --events)\n"
+        "  --no-selector  skip the selector (automation); use the last\n"
+        "               saved choice or English\n"
+        "  --translation-dir  PT-BR translation folder: look for\n"
+        "               Datebr/datebr/Date/DATE in it (in that order).\n"
+        "               Without it, look in lang/pt-br-propria/ in the game\n"
+        "               folder, the custom translation embedded in the\n"
+        "               distribution (relative to the executable),\n"
+        "               lang/pt-br/, TRUELOVE_TRANSLATION_DIR and\n"
+        "               a loose Datebr/datebr.\n"
+        "               Back to the previous translation: --translation-dir\n"
         "               lang/pt-br\n"
-        "  --load-slot  entra direto num slot do SAVE do jogador (0-8)\n"
-        "  --soundfont  .sf2 GM p/ o timbre MIDI (padrão: detecção\n"
-        "               automática da FluidR3 do sistema; none força\n"
-        "               o sintetizador modelo; caminho inválido cai\n"
-        "               para o modelo)\n"
-        "  --timbre     auto (padrão), soundfont, modelo ou fm-opl\n"
-        "               (FM 2-op estilo OPL3, aproximação de classe\n"
-        "               do som FM de placa de 1995; não é o driver\n"
-        "               exato nem wavetable GS)\n"
-        "Controles: mouse clica, Enter/Espaço confirma, Esc cancela,\n"
-        "Ctrl+Q sai, F11 tela cheia, M mudo. Os SAVE/END originais nunca\n"
-        "são escritos.\n";
+        "  --load-slot  go straight into a slot of the player's SAVE (0-8)\n"
+        "  --soundfont  GM .sf2 for the MIDI timbre (default: automatic\n"
+        "               detection of the system FluidR3; none forces\n"
+        "               the model synthesizer; an invalid path falls back\n"
+        "               to the model)\n"
+        "  --timbre     auto (default), soundfont, modelo or fm-opl\n"
+        "               (OPL3-style 2-op FM, a class approximation of\n"
+        "               the FM sound of a 1995 card; not the exact\n"
+        "               driver nor a GS wavetable)\n"
+        "Controls: mouse clicks, Enter/Space confirms, Esc cancels,\n"
+        "Ctrl+Q quits, F11 fullscreen, M mute. The original SAVE/END are never\n"
+        "written.\n";
 }
 
 static std::string defaultStateDir() {
 #ifdef _WIN32
-    // Windows: estado do jogador em %APPDATA%\TrueLove (SAVE/END
-    // nascem la; nunca acompanham o pacote nem escrevem nos
-    // arquivos originais do jogo).
+    // Windows: player state in %APPDATA%\TrueLove (SAVE/END
+    // are born there; they never ship with the package nor write to the
+    // game's original files).
     if (const char* appdata = std::getenv("APPDATA");
         appdata && *appdata)
         return std::string(appdata) + "\\TrueLove";
@@ -118,8 +118,8 @@ static std::string defaultStateDir() {
 #endif
 }
 
-// Pasta do executavel (com barra no fim), portavel via SDL.
-// Vazia se o SDL nao souber; no Linux cai para /proc/self/exe.
+// Executable folder (with trailing slash), portable via SDL.
+// Empty if SDL doesn't know; on Linux falls back to /proc/self/exe.
 static std::string exeBaseDir() {
     if (char* base = SDL_GetBasePath()) {
         std::string dir(base);
@@ -134,35 +134,35 @@ static std::string exeBaseDir() {
     return {};
 }
 
-// Inicializa o estado do jogador sem tocar nos originais e sem
-// sobrescrever estado existente. Devolve {savePath, endPath}.
+// Initializes player state without touching the originals and without
+// overwriting existing state. Returns {savePath, endPath}.
 static std::pair<std::string, std::string> initState(
         const std::string& gameDir, const std::string& stateDir) {
     std::error_code ec;
     fs::create_directories(stateDir, ec);
     if (ec)
-        throw std::runtime_error("não foi possível criar o diretório de "
-                                 "estado " + stateDir + ": " + ec.message());
+        throw std::runtime_error("could not create the state directory " +
+                                 stateDir + ": " + ec.message());
     const std::string savePath = (fs::path(stateDir) / "SAVE").string();
     const std::string endPath = (fs::path(stateDir) / "END").string();
     auto seed = [&](const std::string& name, const std::string& dst,
                     const std::vector<uint8_t>& fresh) {
         if (fs::exists(dst)) {
-            std::cout << "estado: " << dst << " já existe, mantido\n";
+            std::cout << "state: " << dst << " already exists, kept\n";
             return;
         }
         const std::string src = (fs::path(gameDir) / name).string();
         if (fs::exists(src)) {
             fs::copy_file(src, dst, ec);
             if (ec)
-                throw std::runtime_error("falha ao copiar " + src +
-                                         " para " + dst + ": " + ec.message());
-            std::cout << "estado: " << name << " copiado de " << src
-                      << " para " << dst << " (original intacto)\n";
+                throw std::runtime_error("failed to copy " + src +
+                                         " to " + dst + ": " + ec.message());
+            std::cout << "state: " << name << " copied from " << src
+                      << " to " << dst << " (original untouched)\n";
         } else {
             writeFileAtomic(dst, fresh);
-            std::cout << "estado: " << name << " não encontrado em "
-                      << gameDir << "; criado novo em " << dst << "\n";
+            std::cout << "state: " << name << " not found in "
+                      << gameDir << "; created a new one in " << dst << "\n";
         }
     };
     seed("SAVE", savePath, freshSaveFile());
@@ -172,7 +172,7 @@ static std::pair<std::string, std::string> initState(
 
 static std::vector<UiEvent> readEvents(const std::string& path, int& w, int& h) {
     std::ifstream f(path);
-    if (!f) throw std::runtime_error("não foi possível abrir --events " + path);
+    if (!f) throw std::runtime_error("could not open --events " + path);
     std::vector<UiEvent> out;
     std::string line;
     while (std::getline(f, line)) {
@@ -205,12 +205,12 @@ static std::vector<UiEvent> readEvents(const std::string& path, int& w, int& h) 
         } else if (kind == "quit") ev.type = UiEventType::Quit;
         else if (kind == "tick") ev.type = UiEventType::Tick;
         else if (kind == "wait") {
-            // Espera de parede do roteiro headless (ms em windowW):
-            // deixa slideshow/efeitos assíncronos terminarem antes
-            // do próximo evento injetado.
+            // Wall-clock wait of the headless script (ms in windowW):
+            // lets slideshow/async effects finish before
+            // the next injected event.
             iss >> ev.windowW; ev.type = UiEventType::Tick;
         }
-        else throw std::runtime_error("evento desconhecido: " + line);
+        else throw std::runtime_error("unknown event: " + line);
         out.push_back(ev);
     }
     return out;
@@ -268,7 +268,7 @@ static void pushSdlEvent(const UiEvent& ev, SDL_Window* win) {
 }
 
 #ifdef HAVE_SDL_MIXER
-// PCM mono 16-bit -> Mix_Chunk via WAV em memória.
+// Mono 16-bit PCM -> Mix_Chunk via in-memory WAV.
 static Mix_Chunk* chunkFromPcm(const std::vector<int16_t>& pcm) {
     if (pcm.empty()) return nullptr;
     std::vector<uint8_t> wav;
@@ -295,17 +295,17 @@ static Mix_Chunk* chunkFromPcm(const std::vector<int16_t>& pcm) {
 }
 #endif
 
-// ---- Seletor de idioma (seção 47) ----
-// Tela própria do port, antes do boot da VM. Arquivos organizados
-// em lang/<codigo>/ na pasta do jogo: en/de referenciam DATE/DATG
-// originais (sem cópia), pt-br guarda o Datebr do usuário e
-// pt-br-propria a tradução própria (seção 55), que tem prioridade
-// quando presente; --translation-dir lang/pt-br volta à anterior.
-// Seção 59: a tradução própria
-// acompanha a distribuição (tarball, AppImage limpo e repo), então
-// a busca também olha os caminhos relativos ao executável:
+//---- Language selector (section 47) ----
+// The port's own screen, before the VM boots. Files organized
+// under lang/<code>/ in the game folder: en/de reference the original
+// DATE/DATG (no copy), pt-br holds the user's Datebr and
+// pt-br-propria the in-house translation (section 55), which takes priority
+// when present; --translation-dir lang/pt-br goes back to the previous one.
+// Section 59: the in-house translation
+// ships with the distribution (tarball, clean AppImage and repo), so
+// the search also looks at paths relative to the executable:
 // ../lang/pt-br-propria (tarball), ../share/truelove/lang/
-// pt-br-propria (install/AppImage) e ./lang/pt-br-propria.
+// pt-br-propria (install/AppImage) and ./lang/pt-br-propria.
 struct LangOption {
     std::string code, label, path;
 };
@@ -368,9 +368,9 @@ static void rememberLanguage(const std::string& stateDir,
                     std::ios::trunc);
     if (f) f << code << "\n";
 }
-// Devolve o índice escolhido, ou nullopt se o usuário saiu.
-// Eventos roteirizados (--events + --selector) são consumidos aqui
-// primeiro; os restantes seguem para o jogo.
+// Returns the chosen index, or nullopt if the user quit.
+// Scripted events (--events + --selector) are consumed here
+// first; the rest go on to the game.
 static std::optional<int> runLanguageSelector(
         const std::vector<LangOption>& options, int selected,
         int& winW, int& winH, bool fullscreen, bool integerScale,
@@ -481,7 +481,7 @@ static std::optional<int> runLanguageSelector(
     }
     scripted.erase(scripted.begin(),
                    scripted.begin() + int(consumed));
-    if (scriptedMode && !chosen && !quit) quit = true; // sem travar
+    if (scriptedMode && !chosen && !quit) quit = true; // without locking up
     while (!chosen && !quit) {
         SDL_Event e;
         if (!SDL_WaitEvent(&e)) break;
@@ -530,8 +530,8 @@ int main(int argc, char** argv) {
         int loadSlot = -1;
         size_t maxFrames = 0;
         bool noAudio = false;
-        std::string soundfontPath; // vazio = detecção automática
-        std::string timbreName;    // vazio = auto
+        std::string soundfontPath; // empty = auto-detection
+        std::string timbreName;    // empty = auto
         bool fullscreen = false, integerScale = false, muted = false;
         bool forceSelector = false, noSelector = false;
         int userVolume = 100;
@@ -539,7 +539,7 @@ int main(int argc, char** argv) {
             const std::string a = argv[i];
             auto need = [&](const char* opt) -> std::string {
                 if (i + 1 >= argc)
-                    throw std::runtime_error(std::string("falta valor para ") + opt);
+                    throw std::runtime_error(std::string("missing value for ") + opt);
                 return argv[++i];
             };
             if (a == "--help" || a == "-h") { usage(); return 0; }
@@ -563,38 +563,38 @@ int main(int argc, char** argv) {
             else if (a == "--volume") userVolume = std::stoi(need("--volume"));
             else if (a == "--soundfont") soundfontPath = need("--soundfont");
             else if (a == "--timbre") timbreName = need("--timbre");
-            else throw std::runtime_error("opção desconhecida: " + a +
-                                          " (veja --help)");
+            else throw std::runtime_error("unknown option: " + a +
+                                          " (see --help)");
         }
         if (script != "DATE" && script != "DATG")
-            throw std::runtime_error("--script deve ser DATE ou DATG, não " + script);
-        // Idioma (seção 46): en = DATE original, de = DATG, pt-br =
-        // DATE traduzido do usuário, referenciado sem sobrescrever
-        // o original (o instalador da tradução renomeia arquivos;
-        // aqui nada é renomeado nem copiado).
+            throw std::runtime_error("--script must be DATE or DATG, not " + script);
+        // Language (section 46): en = original DATE, de = DATG, pt-br =
+        // the user's translated DATE, referenced without overwriting
+        // the original (the translation installer renames files;
+        // here nothing is renamed or copied).
         if (!language.empty() && language != "en" && language != "de" &&
             language != "pt-br")
             throw std::runtime_error(
-                "--language deve ser en, de ou pt-br, não " + language);
+                "--language must be en, de or pt-br, not " + language);
         if (scriptGiven && !language.empty() &&
             ((language == "de") != (script == "DATG") ||
              language == "pt-br"))
             throw std::runtime_error(
-                "--script e --language conflitantes; use só um");
+                "--script and --language conflict; use only one");
         if (language == "de") script = "DATG";
         if (forceSelector && noSelector)
             throw std::runtime_error(
-                "--selector e --no-selector conflitantes");
+                "--selector and --no-selector conflict");
         if (userVolume < 0 || userVolume > 100)
-            throw std::runtime_error("--volume deve estar entre 0 e 100");
+            throw std::runtime_error("--volume must be between 0 and 100");
         if (loadSlot < -1 || loadSlot > 8)
-            throw std::runtime_error("--load-slot deve estar entre 0 e 8");
+            throw std::runtime_error("--load-slot must be between 0 and 8");
         if (stateDir.empty()) stateDir = defaultStateDir();
-        // Duplo clique (Windows) ou zip extraido: sem --game-dir,
-        // os arquivos legitimos do jogador podem estar na pasta
-        // atual, em gamefiles/ ao lado do executavel ou na pasta
-        // do executavel. So troca o padrao "." quando ele nao tem
-        // DATE/DATG e um candidato tem.
+        // Double-click (Windows) or extracted zip: without --game-dir,
+        // the player's legitimate files may be in the current
+        // folder, in gamefiles/ next to the executable, or in the executable's
+        // folder. Only replaces the "." default when it has no
+        // DATE/DATG and a candidate does.
         if (gameDir == "." && !fs::exists("DATE") &&
             !fs::exists("DATG")) {
             std::vector<fs::path> candidates = {fs::path("gamefiles")};
@@ -617,10 +617,10 @@ int main(int argc, char** argv) {
         if (!eventsPath.empty())
             scripted = readEvents(eventsPath, winW, winH);
 
-        // Idiomas disponíveis (seção 47): en/de são os originais,
-        // pt-br é o Datebr de lang/pt-br-propria/ quando presente
-        // (seção 55), senão o de lang/pt-br/ (ou pasta apontada).
-        // Só entra no seletor o que existe.
+        // Available languages (section 47): en/de are the originals,
+        // pt-br is the Datebr from lang/pt-br-propria/ when present
+        // (section 55), otherwise the one from lang/pt-br/ (or the pointed folder).
+        // Only what exists enters the selector.
         const PtBrSearch ptbr = findPtBr(gameDir, translationDir);
         std::vector<LangOption> options;
         const std::string enPath =
@@ -657,27 +657,27 @@ int main(int argc, char** argv) {
             chosenCode = options[size_t(*picked)].code;
         }
         if (chosenCode.empty()) {
-            // Automação sem seletor: última escolha salva, senão en.
+            // Automation without selector: last saved choice, otherwise en.
             chosenCode = rememberedLanguage(stateDir);
             if (findOption(chosenCode) < 0) chosenCode = "en";
         }
         if (chosenCode == "pt-br" && findOption("pt-br") < 0) {
             if (ptbr.identicalToOriginal)
-                std::cerr << "o arquivo em " << ptbr.found
-                          << " é idêntico ao DATE original (inglês), "
-                             "não é a tradução.\nConfira "
-                             "--translation-dir; se a pasta estiver no "
-                             "estado \"voltar ao original\", o traduzido "
-                             "é o Datebr.\n";
+                std::cerr << "the file in " << ptbr.found
+                          << " is identical to the original DATE (English), "
+                             "it is not the translation.\nCheck "
+                             "--translation-dir; if the folder is in the "
+                             "\"back to original\" state, the translated file "
+                             "is Datebr.\n";
             else {
-                std::cerr << "tradução PT-BR não encontrada: procurei "
-                             "Datebr/datebr/Date/DATE em ";
+                std::cerr << "PT-BR translation not found: looked for "
+                             "Datebr/datebr/Date/DATE in ";
                 for (size_t i = 0; i < ptbr.dirs.size(); ++i)
                     std::cerr << (i ? ", " : "") << ptbr.dirs[i];
-                std::cerr << ".\nOrganize em lang/pt-br-propria/Datebr "
-                             "ou lang/pt-br/Datebr na pasta do jogo "
-                             "ou aponte --translation-dir. O inglês "
-                             "continua disponível sem --language.\n";
+                std::cerr << ".\nPut it in lang/pt-br-propria/Datebr "
+                             "or lang/pt-br/Datebr in the game folder "
+                             "or point --translation-dir at it. English "
+                             "remains available without --language.\n";
             }
             return 2;
         }
@@ -690,8 +690,8 @@ int main(int argc, char** argv) {
         std::cout << "LANGUAGE_SELECTED code=" << chosenCode
                   << " path=" << scriptPath << "\n";
         if (chosenCode == "pt-br")
-            std::cout << "idioma: pt-br, script traduzido em "
-                      << scriptPath << " (original intacto)\n";
+            std::cout << "language: pt-br, translated script in "
+                      << scriptPath << " (original untouched)\n";
         const std::string mrsPath = (fs::path(gameDir) / "MRS").string();
         const std::string midiPath = (fs::path(gameDir) / "MIDI").string();
         const std::string effPath = (fs::path(gameDir) / "EFF").string();
@@ -699,19 +699,19 @@ int main(int argc, char** argv) {
         for (const std::string& p : {scriptPath, mrsPath, midiPath, effPath})
             if (!fs::exists(p)) missing.push_back(p);
         if (!missing.empty()) {
-            std::cerr << "arquivos do jogo não encontrados:\n";
+            std::cerr << "game files not found:\n";
             for (const auto& p : missing) std::cerr << "  " << p << "\n";
-            std::cerr << "aponte --game-dir para a pasta do jogo "
+            std::cerr << "point --game-dir at the game folder "
                          "(DATE/DATG/MRS/MIDI/EFF/SAVE/END).\n";
             return 2;
         }
 
         const auto [savePath, endPath] = initState(gameDir, stateDir);
         std::cout << "TrueLove: script=" << scriptPath
-                  << " estado=" << stateDir << "\n";
+                  << " state=" << stateDir << "\n";
 
         DatScript mainScript = readDatScript(scriptPath, "MAIN.DAT");
-        ScriptVM vm(mainScript); // entrada do membro, como o loader
+        ScriptVM vm(mainScript); // member entry, like the loader
         vm.setCurrentMemberName("MAIN");
         vm.setMemberLoader([scriptPath](const std::string& name)
                                -> std::optional<DatScript> {
@@ -736,7 +736,7 @@ int main(int argc, char** argv) {
             auto loaded = service.loadSlot(uint8_t(loadSlot));
             if (!loaded)
                 throw std::runtime_error("slot " + std::to_string(loadSlot) +
-                                         " vazio ou inválido em " + savePath);
+                                         " empty or invalid in " + savePath);
             VmStep r = vm.loadSavedSlot(*loaded, uint8_t(loadSlot));
             std::cout << r.detail << "\n";
             if (r.kind == VmStepKind::Error) return 1;
@@ -762,10 +762,10 @@ int main(int argc, char** argv) {
         renderer.setPortuguese(chosenCode == "pt-br");
         AudioService audio(resources);
 #ifdef _WIN32
-        // Windows: sem libfluidsynth nem soundfont no pacote; o
-        // timbre padrao e o FM/OPL ajustado do nucleo (mesma
-        // decisao dos consoles). --timbre e TRUELOVE_TIMBRE
-        // continuam podendo escolher outro.
+        // Windows: no libfluidsynth or soundfont in the package; the
+        // default timbre is the core's tuned FM/OPL (same
+        // decision as the consoles). --timbre and TRUELOVE_TIMBRE
+        // can still choose another.
         if (timbreName.empty() &&
             !(std::getenv("TRUELOVE_TIMBRE") &&
               *std::getenv("TRUELOVE_TIMBRE")))
@@ -775,7 +775,7 @@ int main(int argc, char** argv) {
             audio.setSoundfontOverride(soundfontPath);
         if (!timbreName.empty() && !audio.setTimbre(timbreName))
             throw std::runtime_error(
-                "--timbre deve ser auto|soundfont|modelo|fm-opl, não " +
+                "--timbre must be auto|soundfont|modelo|fm-opl, not " +
                 timbreName);
         SDL_Texture* frameTex = SDL_CreateTexture(
             ren, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING,
@@ -787,9 +787,9 @@ int main(int argc, char** argv) {
         bool mixerOpen = false;
 #ifdef HAVE_SDL_MIXER
         Mix_Chunk* effectChunk = nullptr;
-        // BGM em streaming (§62): hook de música consumindo o
-        // buffer crescente; musicPending só até o primeiro pedaço
-        // (log do primeiro som), não até a faixa inteira.
+        // Streaming BGM (§62): music hook consuming the
+        // growing buffer; musicPending only until the first chunk
+        // (first-sound log), not until the whole track.
         MusicPlayer musicPlayer;
         bool musicPending = false;
         uint64_t musicRenderStartMs = 0;
@@ -800,15 +800,15 @@ int main(int argc, char** argv) {
                 musicPlayer.attach(&audio, userVolume / 100.0, muted);
             }
         }
-        std::cout << "áudio: " << (noAudio ? "desligado (--no-audio)"
-                                   : mixerOpen ? "SDL2_mixer, BGM em "
-                                                 "streaming + efeitos"
-                                               : "indisponível, silencioso")
+        std::cout << "audio: " << (noAudio ? "off (--no-audio)"
+                                   : mixerOpen ? "SDL2_mixer, BGM "
+                                                 "streaming + effects"
+                                               : "unavailable, silent")
                   << (noAudio ? "" : ("; timbre " +
                                       audio.soundfontStatus()))
                   << "\n";
 #else
-        std::cout << "áudio: silencioso (build sem SDL2_mixer)\n";
+        std::cout << "audio: silent (build without SDL2_mixer)\n";
         (void)noAudio;
 #endif
         if (!noAudio) vm.setAudioEnable(true, true);
@@ -837,12 +837,12 @@ int main(int argc, char** argv) {
                 } else if (k == AudioKind::MidiPlay ||
                            (k == AudioKind::MidiLoad &&
                             step.audio->playNow)) {
-                    // BGM em streaming (§62): o render em pedaços
-                    // vai para thread de fundo e o hook de música
-                    // toca o primeiro pedaço assim que ele existe,
-                    // sem esperar a faixa inteira e sem chunks
-                    // enfileirados (sem emenda). VM, desenho e
-                    // efeitos (canal 1) seguem durante o render.
+                    // Streaming BGM (§62): the chunked render
+                    // goes to a background thread and the music hook
+                    // plays the first chunk as soon as it exists,
+                    // without waiting for the whole track and without queued
+                    // chunks (no seam). VM, drawing and
+                    // effects (channel 1) continue during the render.
                     musicPlayer.stop();
                     audio.startMusicStream();
                     musicPlayer.play(audio.volume() / 1000.0);
@@ -885,11 +885,11 @@ int main(int argc, char** argv) {
             if (scriptedIdx < scripted.size() &&
                 SDL_GetTicks64() >= scriptedWaitUntil) {
                 const UiEvent& sev = scripted[scriptedIdx];
-                // Roteiro headless entrega o próximo evento quando a
-                // VM está esperando input (ou pausada p/ clique de
-                // foco), não durante fade/efeito/espera de display:
-                // injetar tudo a 60 fps enfileirava cliques e o quit
-                // chegava antes da CG ROOM abrir.
+                // The headless script delivers the next event when the
+                // VM is waiting for input (or paused for a focus
+                // click), not during fade/effect/display wait:
+                // injecting everything at 60 fps queued up clicks and the quit
+                // arrived before the CG ROOM opened.
                 const bool always = sev.type == UiEventType::Resize ||
                     sev.type == UiEventType::FocusLost ||
                     sev.type == UiEventType::FocusGained;
@@ -912,7 +912,7 @@ int main(int argc, char** argv) {
             while (SDL_PollEvent(&e)) {
                 gotEvent = true;
                 if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_F11) {
-                    shakeState.cancel(); // fullscreen: sem sacudida
+                    shakeState.cancel(); // fullscreen: no shake
                     isFullscreen = !isFullscreen;
                     SDL_SetWindowFullscreen(
                         win, isFullscreen
@@ -927,7 +927,7 @@ int main(int argc, char** argv) {
                         Mix_Volume(-1, muted ? 0 : MIX_MAX_VOLUME * userVolume / 100);
                     }
 #endif
-                    std::cout << "áudio: " << (muted ? "mudo" : "ligado") << "\n";
+                    std::cout << "audio: " << (muted ? "muted" : "on") << "\n";
                     continue;
                 }
                 if (e.type == SDL_KEYDOWN &&
@@ -1001,14 +1001,14 @@ int main(int argc, char** argv) {
                 if (ui.quitRequested()) done = true;
             }
             VmStep r = ui.runUntilWait();
-            // Tick de display/efeito (OnIdle 0x401a30): gate >17 ms
-            // dentro do RenderService; relógio SDL só no host
-            // interativo — inspetor/sweep usam relógio virtual.
+            // Display/effect tick (OnIdle 0x401a30): >17 ms gate
+            // inside RenderService; SDL clock only on the interactive
+            // host — inspector/sweep use a virtual clock.
             for (const auto& line : renderer.tick(int64_t(SDL_GetTicks64())))
                 std::cout << line << "\n";
-            // Sacudida 0x3b de verdade (secao 63): aplica o offset
-            // do tick na janela SDL, com clamp na area util,
-            // restauracao exata e no-op em fullscreen/dummy.
+            // Real 0x3b shake (section 63): applies the tick's
+            // offset to the SDL window, clamped to the usable area,
+            // exact restoration and no-op in fullscreen/dummy.
             window_shake::applyToWindow(shakeState, win,
                                         renderer.shakeOffset(),
                                         !isFullscreen);
@@ -1017,9 +1017,9 @@ int main(int argc, char** argv) {
             vm.setPcmBusy(audio.pcmBusy());
 #ifdef HAVE_SDL_MIXER
             if (mixerOpen && musicPending) {
-                // Primeiro pedaço disponível = primeiro som já
-                // saindo pelo hook (§62); o render do resto segue
-                // em fundo, muito à frente do relógio de reprodução.
+                // First chunk available = first sound already
+                // coming out of the hook (§62); rendering the rest continues
+                // in the background, far ahead of the playback clock.
                 if (audio.musicStreamAvailableFrames() > 0) {
                     std::cout << "AUDIO_BACKEND music_loop name="
                               << audio.musicName() << " duration_s="
@@ -1033,7 +1033,7 @@ int main(int argc, char** argv) {
                               << "\n";
                     musicPending = false;
                 } else if (!audio.musicStreamActive()) {
-                    musicPending = false; // descartado (stop/troca)
+                    musicPending = false; // discarded (stop/switch)
                 }
             }
 #endif
@@ -1042,8 +1042,8 @@ int main(int argc, char** argv) {
 
             SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
             SDL_RenderClear(ren);
-            // Frame apresentado: em pt-br inclui a sobreposicao de
-            // rotulos de grafico (secao 56); screen interna intacta.
+            // Presented frame: in pt-br includes the chart-label
+            // overlay (section 56); internal screen untouched.
             const Surface presented = renderer.presentedFrame();
             SDL_UpdateTexture(frameTex, nullptr, presented.px.data(),
                               kGameW * int(sizeof(Rgba)));
@@ -1084,9 +1084,9 @@ int main(int argc, char** argv) {
                 std::cout << r.detail << "\n";
                 done = true;
             }
-            // Eventos esgotados esperam o primeiro pedaço do BGM
-            // em streaming (§62); quit explícito sai já, sem
-            // esperar o render da faixa inteira.
+            // Exhausted events wait for the first chunk of the
+            // streaming BGM (§62); explicit quit exits right away, without
+            // waiting for the whole track to render.
             bool bgmPending = false;
 #ifdef HAVE_SDL_MIXER
             bgmPending = mixerOpen && musicPending;
@@ -1127,8 +1127,8 @@ int main(int argc, char** argv) {
                   << " ignored=" << ui.eventsIgnored()
                   << " member=" << vm.currentMemberName()
                   << " state=" << uiStateName(ui.state()) << "\n";
-        std::cout << "estado do jogador em " << stateDir
-                  << " (originais intactos)\n";
+        std::cout << "player state in " << stateDir
+                  << " (originals untouched)\n";
 #ifdef HAVE_SDL_MIXER
         if (mixerOpen) musicPlayer.detach();
         audio.cancelMusicStream();
@@ -1141,7 +1141,7 @@ int main(int argc, char** argv) {
         SDL_Quit();
         return 0;
     } catch (const std::exception& e) {
-        std::cerr << "erro: " << e.what() << "\n";
+        std::cerr << "error: " << e.what() << "\n";
         return 1;
     }
 }

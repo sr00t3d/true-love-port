@@ -1,55 +1,55 @@
-# Manutenção, compatibilidade e suporte
+# Maintenance, compatibility and support
 
-## Matriz de compatibilidade
+## Compatibility matrix
 
-| Ambiente | Estado |
+| Environment | Status |
 |---|---|
-| Arch Linux / CachyOS, SDL2 2.32 (sdl2-compat), SDL2_mixer 2.8.2 | Testado: build limpo, suíte completa, jogo percorrido |
-| Outras distribuições Linux com SDL2/SDL2_mixer | Esperado funcionar; não testado |
-| Sem SDL2 | Compila só inspetor e selftest headless |
-| Sem SDL2_mixer | Jogo roda silencioso (fallback explícito) |
-| Com libfluidsynth + FluidR3 GM do sistema | Timbre MIDI via soundfont (detecção automática ou `--soundfont`); testado no notebook |
-| Sem libfluidsynth/soundfont | Timbre MIDI modelo (fallback explícito, `backend=modelo` no log) |
-| BGM (0.1.32) | Streaming em pedacos de thread produtora nos dois backends: primeiro som em poucos ms (antes 4,1-5,1 s na faixa mais longa), loop por wrap sem emenda, troca/stop/quit cancelam por geracao; regressao tools/test_bgm_stream.py 15/15 |
-| Windows/macOS | Não testado; sem suporte prometido |
-| Scripts DATE (inglês) e DATG (alemão) | Ambos selecionáveis e testados até o título/cenas |
+| Arch Linux / CachyOS, SDL2 2.32 (sdl2-compat), SDL2_mixer 2.8.2 | Tested: clean build, full suite, game played through |
+| Other Linux distributions with SDL2/SDL2_mixer | Expected to work; not tested |
+| Without SDL2 | Only the inspector and the headless selftest build |
+| Without SDL2_mixer | The game runs silent (explicit fallback) |
+| With libfluidsynth + the system FluidR3 GM | MIDI timbre via soundfont (automatic detection or `--soundfont`); tested on the notebook |
+| Without libfluidsynth/soundfont | Model MIDI timbre (explicit fallback, `backend=modelo` in the log) |
+| BGM (0.1.32) | Streaming in chunks from a producer thread on both backends: first sound within a few ms (previously 4.1-5.1 s on the longest track), looping by wraparound with no seam, switching/stop/quit cancel by generation; regression tools/test_bgm_stream.py 15/15 |
+| Windows/macOS | Not tested; no support promised |
+| DATE (English) and DATG (German) scripts | Both selectable and tested through the title/scenes |
 
-Os arquivos do jogo vêm sempre da cópia legítima do usuário
-(`--game-dir`); o pacote não os contém nem os baixa.
+The game files always come from the user's own legitimate copy
+(`--game-dir`); the package neither contains nor downloads them.
 
-## Política de suporte
+## Support policy
 
-Projeto de preservação, sem garantia e sem canal oficial de
-suporte. Relatos úteis trazem: versão (`truelove --version`),
-distribuição e versões de SDL2/SDL2_mixer, comando exato, e o
-trecho de log em volta da falha — **sem** anexar arquivos do jogo,
-capturas ou saves.
+A preservation project, with no warranty and no official support
+channel. Useful reports include: the version
+(`truelove --version`), the distribution and the SDL2/SDL2_mixer
+versions, the exact command, and the stretch of log around the
+failure — **without** attaching game files, screenshots or saves.
 
-## Atualização da ISA (quando surgir evidência nova)
+## Updating the ISA (when new evidence appears)
 
-1. Registrar a evidência (pseudo/desmontagem do executável ou trace
-   do original) antes de mudar semântica; sem evidência, o
-   comportamento fica marcado como modelo.
-2. Implementar o handler em `src/script_vm.cpp` e nomear o opcode
-   em `src/opcode_names.hpp`.
-3. Adicionar fixture sintética e caso de teste em `tools/` cobrindo
-   o handler; casos com cenas reais pulam sem os arquivos do jogo.
-4. Rodar o portão completo: `python3 tools/run_all_tests.py --fuzz`.
-   A varredura de regressão sobre os scripts reais deve continuar
-   byte-idêntica à referência; se mudar, a mudança precisa de
-   justificativa registrada e nova referência.
-5. Atualizar limitações conhecidas no README e o CHANGELOG.
+1. Record the evidence (pseudo/disassembly of the executable or a
+   trace of the original) before changing semantics; without
+   evidence, the behaviour stays marked as a model.
+2. Implement the handler in `src/script_vm.cpp` and name the opcode
+   in `src/opcode_names.hpp`.
+3. Add a synthetic fixture and a test case in `tools/` covering
+   the handler; cases with real scenes skip without the game files.
+4. Run the full gate: `python3 tools/run_all_tests.py --fuzz`.
+   The regression sweep over the real scripts must stay
+   byte-identical to the reference; if it changes, the change needs
+   a recorded justification and a new reference.
+5. Update the known limitations in the README and the CHANGELOG.
 
-## Atualização e desinstalação
+## Updating and uninstalling
 
-Atualizar é substituir o binário (ou recompilar); o estado do
-jogador em `~/.local/share/truelove` nunca é tocado pela
-instalação, atualização ou remoção do binário. Para apagar também
-o progresso, remova esse diretório manualmente.
+Updating means replacing the binary (or rebuilding); the player's
+state in `~/.local/share/truelove` is never touched by installing,
+updating or removing the binary. To delete the progress as well,
+remove that directory manually.
 
 ## Fixtures
 
-As fixtures em `tests/` são sintéticas. Os geradores em
-`tools/make_*_fixtures.py` as regeneram; a fixture de SAVE é
-distribuída pronta porque o gerador original também extraía membros
-reais para um teste opcional que não faz parte deste pacote.
+The fixtures in `tests/` are synthetic. The generators in
+`tools/make_*_fixtures.py` regenerate them; the SAVE fixture ships
+ready-made because the original generator also extracted real
+members for an optional test that is not part of this package.

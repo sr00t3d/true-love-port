@@ -270,274 +270,274 @@
 
 ## 0.1.23
 
-- AppImage de arquivo único (packaging/appimage/): AppRun acha a
-  pasta do jogo ao lado do AppImage ou via --game-dir, ícone
-  original, sem asset/tradução/soundfont embutidos.
+- Single-file AppImage (packaging/appimage/): AppRun finds the
+  game folder next to the AppImage or via --game-dir, original
+  icon, no embedded asset/translation/soundfont.
 
-- Crédito discreto no rodapé do seletor de idiomas: "Linux port
-  by Percio Castelo" e a URL do repositório, sem tela de
-  introdução separada. Regressão de pixels na faixa do crédito.
-- Repositório preparado para publicação: README técnico,
-  .gitignore cobrindo arquivos do jogo, tradução do usuário,
-  estado e capturas. Nenhum asset ou tradução incluídos.
+- Discreet credit in the language selector footer: "Linux port
+  by Percio Castelo" and the repository URL, with no separate
+  intro screen. Pixel regression on the credit strip.
+- Repository prepared for publication: technical README,
+  .gitignore covering game files, the user's translation,
+  state and captures. No assets or translation included.
 
 ## 0.1.22
 
-- Opcode 0x95 (MULTI_TARGET_WRITE): seletores 0/1 escrevem nos
-  bancos reais SYSVAR1/SYSVAR2 (antes bancos mortos sem getter).
-  Escolhas cujo item depende de bit ligado por 0x95 — ex. cena
-  701, bits SYSVAR2 200..203 — eram
-  inclicáveis; agora selecionam como no original. Limite de
-  2048 bits para seletores 0/1. Achado no teste do jogo inteiro
-  em background (rota PT-BR completa até o ENDING, save/load nos
-  6 slots, CG/MUSIC ROOM completas).
+- Opcode 0x95 (MULTI_TARGET_WRITE): selectors 0/1 write to the
+  real SYSVAR1/SYSVAR2 banks (previously dead banks with no getter).
+  Choices whose item depends on a bit set by 0x95 — e.g. scene
+  701, SYSVAR2 bits 200..203 — were
+  unclickable; they now select as in the original. 2048-bit limit
+  for selectors 0/1. Found in the full-game background test
+  (complete PT-BR route through to the ENDING, save/load in the
+  6 slots, complete CG/MUSIC ROOM).
 
 ## 0.1.21
 
-- Seletor de idiomas na abertura (English/Português (BR)/
-  Deutsch conforme disponibilidade, mouse ou setas+Enter,
-  última escolha lembrada); `--language`/`--no-selector` pulam,
-  `--selector` força.
+- Language selector at startup (English/Português (BR)/
+  Deutsch depending on availability, mouse or arrows+Enter,
+  last choice remembered); `--language`/`--no-selector` skip it,
+  `--selector` forces it.
 ## 0.1.20
 
-- Idioma PT-BR: `--language en|de|pt-br` e
-  `--translation-dir DIR` referenciam o DATE traduzido do
-  usuário (Datebr/datebr/Date/DATE, nos dois estados do
-  instalador da tradução) sem renomear nem sobrescrever o
-  original; nenhum arquivo traduzido vem no pacote. Erro
-  legível exit 2 se a tradução faltar ou for idêntica ao DATE
-  original. Fonte embutida ganha glifos Latin-1 160..255 na
-  mesma rasterização da fonte D, com acento de maiúscula acima
-  da caixa-alta sem deslocar a baseline.
-- Caixa de diálogo: fundo do clear WINCTX 0x03 volta a preto
-  (preencher com a cor configurada, 15 no diálogo, deixava a
-  primeira página branca sobre branco desde a 0.1.17).
-  Regressões novas r/r2/r3 e medida de pixels no caso j.
+- PT-BR language: `--language en|de|pt-br` and
+  `--translation-dir DIR` reference the user's translated DATE
+  (Datebr/datebr/Date/DATE, in both states of the translation
+  installer) without renaming or overwriting the
+  original; no translated file ships in the package. Readable
+  error, exit 2, if the translation is missing or identical to the
+  original DATE. The embedded font gains Latin-1 glyphs 160..255 in
+  the same rasterization as font D, with the uppercase accent above
+  the cap height without shifting the baseline.
+- Dialogue box: the WINCTX 0x03 clear background is black again
+  (filling with the configured colour, 15 in dialogue, left the
+  first page white on white since 0.1.17).
+  New regressions r/r2/r3 and a pixel measurement in case j.
 
 ## 0.1.19
 
-- CG ROOM: olho da Mikae sem contorno corrigido. O blit da
-  fatia FX pulava o índice 0 (contorno preto), deixando a
-  pálpebra da piscada sobre o olho ao reabrir (132 px em
-  AG020A); agora escreve a fatia verbatim, como o blit
-  original. Caixa inferior vazia durante o AUTO provada
-  original: o script só emite rótulos de local nas cenas
-  compostas, nenhum texto phone no slideshow. Regressão q
-  apertada com medida de pixels pretos do contorno.
+- CG ROOM: Mikae's eye without its outline fixed. The FX
+  slice blit skipped index 0 (the black outline), leaving the
+  blink eyelid over the eye on reopening (132 px in
+  AG020A); it now writes the slice verbatim, like the original
+  blit. The empty lower box during AUTO is proven
+  original: the script only emits location labels in the composed
+  scenes, with no phone text in the slideshow. Regression q
+  tightened with a black-outline pixel measurement.
 
 ## 0.1.18
 
-- CG ROOM: rosto "dançando" corrigido. A LUT FX é índice de
-  célula de 8 px (loader FUN_00402960:
-  off=(v/(W/2))*W+(v%(W/2))*8) e o delay é o byte seguinte
-  da entrada; o port usava v como pixel e delay, deslocando
-  a fatia do rosto 10/20 px em loop. Agora AG020A pisca
-  (frames em x=0/80/160) com pausas de 60/120 ticks e base
-  estável. Regressão nova no app jogável (caso q) e selftest.
+- CG ROOM: "dancing" face fixed. The FX LUT is an 8 px cell
+  index (loader FUN_00402960:
+  off=(v/(W/2))*W+(v%(W/2))*8) and the delay is the next byte
+  of the entry; the port used v as both pixel and delay, shifting
+  the face slice 10/20 px in a loop. Now AG020A blinks
+  (frames at x=0/80/160) with 60/120 tick pauses and a stable
+  base. New regression in the playable app (case q) and selftest.
 
 ## 0.1.17
 
-- CG ROOM AUTO/MANUAL corrigida: a mini-ISA WINCTX 0x03 limpa
-  a caixa de texto antes de desenhar (sem linhas sobrepostas),
-  o render pass FX 0x39 desliga os registros de efeito (sem
-  retrato duplicado/deslocado sobre a lista após o slideshow),
-  a VM congela enquanto o opcode assíncrono de display está
-  pendente (AUTO mostra cada CG por ~3 s, como o original) e
-  a cauda da página de modo não vaza para o slideshow MANUAL.
-  Regressões novas no app jogável (casos n/o/p/p2) e selftest.
+- CG ROOM AUTO/MANUAL fixed: the WINCTX 0x03 mini-ISA clears
+  the text box before drawing (no overlapping lines),
+  the FX 0x39 render pass turns off the effect registers (no
+  duplicated/shifted portrait over the list after the slideshow),
+  the VM freezes while the asynchronous display opcode is
+  pending (AUTO shows each CG for ~3 s, as in the original) and
+  the mode page tail does not leak into the MANUAL slideshow.
+  New regressions in the playable app (cases n/o/p/p2) and selftest.
 
 ## 0.1.16
 
-- MUSIC ROOM corrigida: superfícies indexadas 0..4 reais e
-  opcode 0x36 respeitando b3=origem/b4=destino. O atlas de
-  botões CDPLAY2 não vaza mais como retângulo branco sobre o
-  CD player; play, troca de faixa e eject conferidos, CG ROOM
-  também (cadeia de superfícies 0->1->2->3->4->0).
+- MUSIC ROOM fixed: real indexed surfaces 0..4 and
+  opcode 0x36 respecting b3=source/b4=destination. The CDPLAY2
+  button atlas no longer leaks as a white rectangle over the
+  CD player; play, track change and eject checked, CG ROOM
+  too (surface chain 0->1->2->3->4->0).
 
 ## 0.1.15
 
-- Agenda sem opções ao voltar do menu/BELONGINGS corrigida:
-  o bit SYSVAR1 251 ("opções já desenhadas") é limpo ao sair
-  da agenda para o painel, e o script redesenha
-  COLLEGE/ART LEARNING/PLEASURE no retorno por
-  TODAY'S ACTION. Regressão no app jogável (caso k).
-- Cursor: provado que o original usa a seta do sistema
-  (LoadCursor IDC_ARROW; os opcodes de cursor customizado
-  0xa8/0xa9 nunca aparecem nos scripts DATE/DATG). Nenhuma
-  mudança visual; o cursor do sistema do port é fiel.
+- Schedule with no options when returning from the menu/BELONGINGS
+  fixed: SYSVAR1 bit 251 ("options already drawn") is cleared on
+  leaving the schedule for the panel, and the script redraws
+  COLLEGE/ART LEARNING/PLEASURE on returning via
+  TODAY'S ACTION. Regression in the playable app (case k).
+- Cursor: proven that the original uses the system arrow
+  (LoadCursor IDC_ARROW; the custom-cursor opcodes
+  0xa8/0xa9 never appear in the DATE/DATG scripts). No
+  visual change; the port's system cursor is faithful.
 
 ## 0.1.14
 
-- Tela de nome: tinta de cada letra centrada na célula fixa
-  de 8 px do script; some o vão antes do O em PERCIO com a
-  fonte maior (vão máximo 6 -> 3 px).
-- Agenda: opções vazadas sobre o quarto provadas fiéis ao
-  original (sem painel; marcadores pretos são do script);
-  regressão registrada, sem mudança visual.
+- Name screen: each letter's ink centred in the script's fixed
+  8 px cell; the gap before the O in PERCIO is gone with the
+  larger font (maximum gap 6 -> 3 px).
+- Schedule: options leaked over the room proven faithful to the
+  original (no panel; the black markers are the script's);
+  regression recorded, no visual change.
 
 ## 0.1.14
 
-- Correção de bug reportado jogando: o nome do jogador não
-  aparecia no diálogo (abertura parava em "my name is"). O
-  render parava no terminador do segmento de texto e apagava
-  a interpolação do nome e o resto da frase; agora o fim de
-  segmento volta à mini-ISA e valores interpolados passam
-  pelo laço de texto do pseudo. Página de diálogo que estoura
-  com a fonte maior fica pendente e o clique de avanço mostra
-  a continuação antes de avançar o jogo.
+- Fix for a bug reported while playing: the player's name did not
+  appear in the dialogue (the opening stopped at "my name is"). The
+  renderer stopped at the text segment terminator and erased
+  the name interpolation and the rest of the sentence; now the
+  segment end returns to the mini-ISA and interpolated values go
+  through the pseudo's text loop. A dialogue page that overflows
+  with the larger font stays pending and the advance click shows
+  the continuation before advancing the game.
 
 ## 0.1.12
 
-- Fonte do diálogo: Open Sans Condensed SemiBold 19 px
-  (variante D) em teste. Letra maior e mais
-  legível; o diálogo reflui (abertura 25 palavras/página
-  contra 29), textos fixos (opções, agenda, nome) cabem
-  medidos. Reversão para a SemiBold 16 documentada no
-  relatório §37. Licença OFL 1.1 em
+- Dialogue font: Open Sans Condensed SemiBold 19 px
+  (variant D) under test. Larger, more
+  legible letters; the dialogue reflows (opening 25 words/page
+  versus 29), fixed texts (options, schedule, name) fit, as
+  measured. Reversion to SemiBold 16 documented in the
+  report §37. OFL 1.1 license in
   THIRD_PARTY/OpenSans-LICENSE.txt.
 
 ## 0.1.11
 
-- Fonte do diálogo: Open Sans Condensed SemiBold 16 px como
-  padrão, escolhida entre quatro amostras renderizadas
-  na mesma tela (A Regular 17, B SemiBold 16, C Fira Sans
-  Condensed 16, D SemiBold 19). Legibilidade sem mudar a
-  paginação: abertura segue 29 palavras/página, linhas dentro
-  da caixa, tinta do 'i'/'l' dobrada. Licença OFL 1.1 em
-  THIRD_PARTY/OpenSans-LICENSE.txt (cobre o peso SemiBold).
+- Dialogue font: Open Sans Condensed SemiBold 16 px as the
+  default, chosen among four samples rendered
+  on the same screen (A Regular 17, B SemiBold 16, C Fira Sans
+  Condensed 16, D SemiBold 19). Legibility without changing the
+  pagination: the opening stays at 29 words/page, lines inside the
+  box, the ink of 'i'/'l' doubled. OFL 1.1 license in
+  THIRD_PARTY/OpenSans-LICENSE.txt (covers the SemiBold weight).
 
 ## 0.1.10
 
-- Correção de bug reportado jogando: texto de história/diálogo
-  ilegível, letras apertadas e fundidas (tela "Choose the main
-  character's type."). A escala horizontal 13/20 sobre a
-  Liberation Sans espremia os glifos; a fonte embutida agora é
-  Open Sans Condensed 17 px, de métricas naturais próximas das
-  medidas do original no Wine (CreateFontA face=NULL, mapper
-  estreito, "TODAY'S ACTION" 96 px, caixa-alta 12 px), desenhada
-  1:1 sem escala. Regressão de medidas no render.
+- Fix for a bug reported while playing: story/dialogue text
+  illegible, letters cramped and merged (the "Choose the main
+  character's type." screen). The 13/20 horizontal scale over
+  Liberation Sans squeezed the glyphs; the embedded font is now
+  Open Sans Condensed 17 px, with natural metrics close to those
+  measured from the original under Wine (CreateFontA face=NULL, narrow
+  mapper, "TODAY'S ACTION" 96 px, cap height 12 px), drawn
+  1:1 unscaled. Measurement regression in the renderer.
 
 ## 0.1.9
 
-- Correções de bugs reportados jogando na tela DECIDE YOUR NAME:
-  apagar com GO BACK pintava fundo verde sobre o campo (rect
-  cor=5 resolvia numa rampa sem paleta global; agora resolve na
-  paleta do último sprite MRS, onde o índice 5 é o fundo do
-  painel); clique após perda de foco despausa em vez de deixar
-  o input morto; 'i' minúsculo (e 'l'/apóstrofo) desenhava zero
-  pixels pela amostragem do glifo e agora aparece. Regressões
-  no app jogável, no render e na UI.
+- Fixes for bugs reported while playing on the DECIDE YOUR NAME screen:
+  deleting with GO BACK painted a green background over the field (rect
+  colour=5 resolved in a ramp with no global palette; it now resolves in
+  the last MRS sprite's palette, where index 5 is the panel
+  background); a click after focus loss unpauses instead of leaving
+  the input dead; lowercase 'i' (and 'l'/apostrophe) drew zero
+  pixels because of glyph sampling and now appears. Regressions
+  in the playable app, the renderer and the UI.
 
 ## 0.1.8
 
-- Correção de bug reportado jogando: na tela DECIDE YOUR NAME,
-  clicar nas letras não mostrava o nome. O redesenho guarda a
-  letra como word 0x2050 em VAR[247] e o render exigia a word
-  imprimível; o original usa o byte baixo (FUN_00407bc0 case
-  0x0c). E no poll estado 5 o hover sintético + clique
-  selecionava a letra duas vezes; estado 5 agora recebe o
-  clique direto (uma seleção), poll síncrono mantém
-  hover+confirmação (agenda). Regressão no app jogável: nome
-  PERCIO por cliques, FINISH avança, GO BACK volta.
+- Fix for a bug reported while playing: on the DECIDE YOUR NAME screen,
+  clicking the letters did not show the name. The redraw stores the
+  letter as word 0x2050 in VAR[247] and the renderer required the word
+  to be printable; the original uses the low byte (FUN_00407bc0 case
+  0x0c). And in poll state 5 the synthetic hover + click
+  selected the letter twice; state 5 now receives the
+  click directly (one selection), while the synchronous poll keeps
+  hover+confirmation (schedule). Regression in the playable app: name
+  PERCIO by clicks, FINISH advances, GO BACK returns.
 
 
 ## 0.1.7
 
-- Correção de bug reportado jogando: movimentos reais do mouse
-  entravam na fila de input como hover e, acumulados, navegavam
-  sozinhos pelos menus após um clique — no título, passar sobre
-  QUIT e depois sobre a confirmação fechava o jogo sem clique
-  novo. Movimento agora só atualiza a posição; clique/Enter
-  injeta hover sintético na posição atual e a confirmação só é
-  entregue se a VM voltar ao mesmo poll (agenda), nunca agindo
-  na tela seguinte. Teste de regressão no app jogável.
+- Fix for a bug reported while playing: real mouse movements
+  entered the input queue as hover and, accumulated, navigated
+  the menus by themselves after a click — on the title screen, passing over
+  QUIT and then over the confirmation closed the game with no new
+  click. Movement now only updates the position; click/Enter
+  injects a synthetic hover at the current position and the confirmation is only
+  delivered if the VM returns to the same poll (schedule), never acting
+  on the next screen. Regression test in the playable app.
 
 ## 0.1.6
 
-- Licença do código do port: **MIT**,
+- Port code license: **MIT**,
   Copyright (c) 2026 Percio Castelo.
-  Escopo explícito em `LICENSE`/`NOTICE`/README: a MIT cobre só o
-  código do port neste pacote; nenhum direito sobre o jogo
-  original ou seus arquivos é concedido, nenhum arquivo do jogo
-  acompanha o pacote, e dependências de terceiros mantêm suas
-  licenças (SDL2/SDL2_mixer zlib, Liberation OFL 1.1,
-  libfluidsynth opcional LGPL-2.1-or-later, soundfont do sistema
-  não incluída). Sem mudança de comportamento do jogo.
+  Explicit scope in `LICENSE`/`NOTICE`/README: the MIT license covers only the
+  port code in this package; no rights over the original game
+  or its files are granted, no game file
+  accompanies the package, and third-party dependencies keep their
+  licenses (SDL2/SDL2_mixer zlib, Liberation OFL 1.1,
+  optional libfluidsynth LGPL-2.1-or-later, system soundfont
+  not included). No change to the game's behaviour.
 
 ## 0.1.5
 
-- BGM sem congelar: o render da faixa inteira para o loop vai
-  para thread de fundo nos dois backends (soundfont GM e
-  sintetizador modelo); troca de faixa, stop e quit cancelam por
-  geração sem travar o host, efeitos seguem sobre a música e o
-  PCM final é idêntico ao render síncrono anterior (prova
-  headless `tools/test_bgm_async.py` + inspetor `--bgm-async`).
-  O primeiro som de uma faixa nova ainda espera o render
-  (segundos em faixas longas); repetições vêm do cache da sessão.
-- Steppers de efeito 0x36 com geometria lida do binário e fixture
-  por subop; 7 opcodes restantes (0x1a/0x85/0x86/0xa7/0xa8/0xa9/
-  0xaa) com handler fiel e fixture (selftest 95 checks).
-- Frame completo via boot/agenda: moldura/HUD do sprite MAIN e
-  retângulo 0x3a por superfície — parque 98,97% e quarto 99,54%
-  idênticos ao original na comparação pixel a pixel; tick de
-  animação FX/0x3b modelado no host com relógio virtual.
+- BGM without freezing: rendering the whole track for the loop goes
+  to a background thread on both backends (GM soundfont and
+  model synth); track switching, stop and quit cancel by
+  generation without stalling the host, effects continue over the music and the
+  final PCM is identical to the previous synchronous render (headless
+  proof `tools/test_bgm_async.py` + inspector `--bgm-async`).
+  The first sound of a new track still waits for the render
+  (seconds on long tracks); repeats come from the session cache.
+- Effect steppers 0x36 with geometry read from the binary and a fixture
+  per subop; the remaining 7 opcodes (0x1a/0x85/0x86/0xa7/0xa8/0xa9/
+  0xaa) with a faithful handler and fixture (selftest 95 checks).
+- Complete frame via boot/schedule: frame/HUD from the MAIN sprite and
+  the 0x3a rectangle per surface — park 98.97% and room 99.54%
+  identical to the original in the pixel-by-pixel comparison; the FX/0x3b
+  animation tick modelled on the host with a virtual clock.
 
 ## 0.1.4
 
-- Timbre MIDI via soundfont GM do sistema: com a libfluidsynth
-  (opcional no build) e uma FluidR3_GM.sf2 detectada, a música é
-  renderizada pela soundfont (offline, sem dispositivo); sem ela,
-  o sintetizador modelo anterior continua sendo o fallback exato.
-  Detecção automática (Arch/Debian/alternativas/usuário),
-  `--soundfont CAMINHO|none` no app/inspetor/ui e
-  `TRUELOVE_SOUNDFONT`. A soundfont NÃO acompanha o pacote:
+- MIDI timbre via the system GM soundfont: with libfluidsynth
+  (optional at build time) and a detected FluidR3_GM.sf2, the music is
+  rendered by the soundfont (offline, no device); without it,
+  the previous model synth remains the exact fallback.
+  Automatic detection (Arch/Debian/alternatives/user),
+  `--soundfont PATH|none` in the app/inspector/ui and
+  `TRUELOVE_SOUNDFONT`. The soundfont does NOT accompany the package:
   Arch/CachyOS `pacman -S soundfont-fluid`, Debian/Ubuntu
   `apt install fluid-soundfont-gm`. Log `backend=soundfont|modelo`,
-  inspetor `--midi-render` para prova offline, portão de testes
-  com `--soundfont` para os dois cenários.
+  inspector `--midi-render` for offline proof, test gate
+  with `--soundfont` for both scenarios.
 
 ## 0.1.3
 
-- TurnEnd sistemático corrigido: auditoria dos 99 opcodes contra os pseudos (76 incondicionais, 16 condicionais, 7 nunca põem op=-1); `VmStep.turnEnd` e kind TurnEnd nos handlers incondicionais; ramos 0x76 FLAG[4], 0x90 modo0/sub8 e 0xad síncrono fechados. Desfecho e traces idênticos, contagem de turnos fiel.
+- TurnEnd systematically fixed: audit of the 99 opcodes against the pseudos (76 unconditional, 16 conditional, 7 never set op=-1); `VmStep.turnEnd` and the TurnEnd kind in the unconditional handlers; branches 0x76 FLAG[4], 0x90 mode0/sub8 and 0xad synchronous closed. Outcome and traces identical, turn count faithful.
 
 
 ## 0.1.2
 
-Resto dos parciais: efeitos, pixel a pixel e fixtures.
+The rest of the partials: effects, pixel by pixel and fixtures.
 
-- Geometria dos steppers de efeito 0x16/0x17 provada do binário
-  (fases, direção bordas/centro, bug de altura ímpar); dissolve
-  0x1d e fades com duração; efeito assíncrono não encerra turno.
-- Tela de título 100,00% idêntica ao original na comparação pixel
-  a pixel; skin de janela 9-slice provada e corrigida.
-- Fixture dedicada para todos os opcodes da matriz (selftest
-  70 checks); VAR_BLOCK_COPY corrigido (operandos e fim de turno).
+- Geometry of the 0x16/0x17 effect steppers proven from the binary
+  (phases, edge/centre direction, odd-height bug); dissolve
+  0x1d and fades with duration; an asynchronous effect does not end the turn.
+- Title screen 100.00% identical to the original in the pixel-by-pixel
+  comparison; 9-slice window skin proven and fixed.
+- Dedicated fixture for every opcode in the matrix (selftest
+  70 checks); VAR_BLOCK_COPY fixed (operands and turn end).
 
 ## 0.1.1
 
-Parciais atacados com evidência nova do binário e comparação visual.
+Partials tackled with new evidence from the binary and visual comparison.
 
-- 9 opcodes restantes implementados (âncora salva/restaurar página,
-  escrita no datafile, NOPs reservados, abrir container WAV,
-  superfícies extras do display).
-- Conclusão do estado 5 fiel: clique/Enter sem item é fallthrough,
-  não confirma; produtor da pilha parental provado.
-- Contornos pretos do personagem corrigidos (cena 99,96% idêntica ao
-  original na comparação pixel a pixel); largura de fonte ajustada à
-  métrica medida do original.
+- The remaining 9 opcodes implemented (saved anchor/restore page,
+  datafile write, reserved NOPs, open WAV container,
+  extra display surfaces).
+- Faithful state 5 completion: click/Enter with no item is fallthrough,
+  not confirm; parent stack producer proven.
+- The character's black outlines fixed (scene 99.96% identical to the
+  original in the pixel-by-pixel comparison); font width adjusted to the
+  original's measured metric.
 
 ## 0.1.0
 
-Primeiro pacote de código-fonte do port.
+First source-code package of the port.
 
-- VM de scripts própria com fim de turno fiel ao engine original,
-  SAVE/LOAD compatíveis, escrita só no estado do jogador.
-- UI com mouse/teclado reais, renderização 2D 640x400 com sprites e
-  texto, áudio MIDI/WAV com loop de BGM.
-- Aplicação jogável de ponta a ponta: boot, título, novo jogo,
-  continuar, agenda, diálogo, escolhas, salvar e recarregar;
-  scripts DATE e DATG selecionáveis.
-- Qualidade: suíte de testes com fixtures sintéticas, fuzzing de
-  robustez, opções de tela cheia/escala inteira/volume/mudo.
-- Distribuição sem nenhum arquivo ou dado do jogo original;
-  licença do código ainda pendente.
+- Own script VM with turn end faithful to the original engine,
+  compatible SAVE/LOAD, writes only to the player's state.
+- UI with real mouse/keyboard, 2D 640x400 rendering with sprites and
+  text, MIDI/WAV audio with BGM loop.
+- Playable end-to-end application: boot, title, new game,
+  continue, schedule, dialogue, choices, save and reload;
+  DATE and DATG scripts selectable.
+- Quality: test suite with synthetic fixtures, robustness fuzzing,
+  fullscreen/integer scale/volume/mute options.
+- Distribution with no file or data from the original game;
+  code license still pending.

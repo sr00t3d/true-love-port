@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
-"""Gera linux_port/tests/resource_archive: container sintético da Fase F.
+"""Generate linux_port/tests/resource_archive: synthetic Phase F container.
 
-Membros:
-  TEST.MRS    4x2, pixels [0,1,2,3,3,2,1,0], paleta conhecida, footer count=0
-  FX.MRS      16x16 sólido + footer FX count=1 (desc/LUT conhecidos)
-  TEST.MID    SMF formato 0, 1 track, division 48
-  SE_999.WAV  RIFF PCM mono 22050 Hz 16-bit, 100 amostras
-  NAME_T.DAT  nametable ROR-2 com 3 rótulos
-  TRUNC.MRS   truncado (menor que header+paleta)
-  BADBYTE.MRS byte [3] inválido
-  BADDIM.MRS  largura 0
-  BAD.MID     sem MThd
-  BAD.WAV     sem RIFF
+Members:
+  TEST.MRS    4x2, pixels [0,1,2,3,3,2,1,0], known palette, footer count=0
+  FX.MRS      16x16 solid + FX footer count=1 (known desc/LUT)
+  TEST.MID    SMF format 0, 1 track, division 48
+  SE_999.WAV  RIFF PCM mono 22050 Hz 16-bit, 100 samples
+  NAME_T.DAT  ROR-2 nametable with 3 labels
+  TRUNC.MRS   truncated (smaller than header+palette)
+  BADBYTE.MRS invalid byte [3]
+  BADDIM.MRS  width 0
+  BAD.MID     no MThd
+  BAD.WAV     no RIFF
 
-Container no formato real: [nome12][u32LE start absoluto] + sentinela
-sem nome em EOF (relatorio §18).
+Container in the real format: [name12][u32LE absolute start] + nameless
+sentinel at EOF (report §18).
 """
 import os
 import struct
@@ -47,13 +47,13 @@ def mrs(w, h, pixels, special=(10, 20, 30), footer=b"\x00", byte3=0):
     for i in range(246):
         out += bytes([i & 0xFF, (i + 1) & 0xFF, (i + 2) & 0xFF])
     out += b"\x00" * 27
-    # Um token literal com todos os pixels (n <= 63) ou runs sólidos.
+    # One literal token with all pixels (n <= 63) or solid runs.
     if len(pixels) <= 63:
         out.append(len(pixels))
         out += bytes(pixels)
     else:
-        # literal do primeiro pixel + runs sólidos do restante (cor igual);
-        # run: flag 0x40 + ext b => count = b + 0x40 + 1 (máx. 320)
+        # literal for the first pixel + solid runs for the rest (same color);
+        # run: flag 0x40 + ext b => count = b + 0x40 + 1 (max. 320)
         out += bytes([1, pixels[0]])
         rest = len(pixels) - 1
         while rest:
@@ -114,5 +114,5 @@ MEMBERS = [
 
 if __name__ == "__main__":
     path = make_archive(MEMBERS, OUT)
-    print("gerado:", path, os.path.getsize(path), "bytes, membros:",
+    print("generated:", path, os.path.getsize(path), "bytes, members:",
           [m[0] for m in MEMBERS])

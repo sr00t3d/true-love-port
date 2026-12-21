@@ -1,6 +1,6 @@
-// TrueLove distribuicao — codigo comum dos executaveis Windows.
-// Sem arquivo do jogo embutido: os arquivos originais sao do usuario,
-// conferidos por tamanho e SHA-256 antes de qualquer copia.
+// TrueLove distribution — code shared by the Windows executables.
+// No game files embedded: the original files belong to the user and
+// are checked by size and SHA-256 before anything is copied.
 #pragma once
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -85,33 +85,34 @@ static std::string sha256Hex(const std::vector<uint8_t>& dados) {
     return resultado;
 }
 
-// Confere os 5 arquivos originais na pasta. Devolve "" se ok, ou o
-// erro em portugues claro. Nunca baixa nada, nunca altera os originais.
+// Checks the 5 original files in the folder. Returns "" if OK, or a
+// clear error message in English. Never downloads anything, never
+// modifies the originals.
 static std::string conferirJogo(const fs::path& pasta) {
     for (const auto& a : kArquivosJogo) {
         fs::path p = pasta / a.nome;
         std::vector<uint8_t> dados;
         if (!lerArquivo(p, dados))
-            return std::string("Nao achei o arquivo ") + a.nome +
-                   " na pasta escolhida.\nEscolha a pasta da sua copia original do True Love, "
-                   "onde ficam DATE, DATG, MRS, MIDI e EFF.";
+            return std::string("Could not find the file ") + a.nome +
+                   " in the chosen folder.\nChoose the folder of your original copy of True Love, "
+                   "where DATE, DATG, MRS, MIDI and EFF are.";
         if (dados.size() != a.tamanho)
-            return std::string("O arquivo ") + a.nome + " tem tamanho diferente do esperado (" +
-                   std::to_string(dados.size()) + " em vez de " + std::to_string(a.tamanho) +
-                   ").\nConfira se e a sua copia original do jogo, sem modificacao.";
+            return std::string("The file ") + a.nome + " has a different size than expected (" +
+                   std::to_string(dados.size()) + " instead of " + std::to_string(a.tamanho) +
+                   ").\nMake sure it is your original, unmodified copy of the game.";
         if (sha256Hex(dados) != a.sha256)
-            return std::string("O arquivo ") + a.nome +
-                   " nao confere com o original esperado.\nConfira se e a sua copia original "
-                   "do jogo, sem modificacao.";
+            return std::string("The file ") + a.nome +
+                   " does not match the expected original.\nMake sure it is your original, "
+                   "unmodified copy of the game.";
         printf("  ok: %s\n", a.nome);
     }
     return {};
 }
 
-// Payload anexado ao fim do .exe pelo build (formato TLPL1):
-// itens [u32 nome_len][nome][u64 tamanho][dados], rodape
-// [u64 offset][magic "TLPL1END"]. So traz engine/ferramentas nossas,
-// nunca arquivo do jogo.
+// Payload appended to the end of the .exe by the build (TLPL1 format):
+// items [u32 name_len][name][u64 size][data], footer
+// [u64 offset][magic "TLPL1END"]. Only carries our engine/tools,
+// never game files.
 struct ItemPayload { std::string nome; std::vector<uint8_t> dados; };
 static bool lerPayload(std::vector<ItemPayload>& itens) {
     wchar_t exe[MAX_PATH];
@@ -139,8 +140,9 @@ static bool lerPayload(std::vector<ItemPayload>& itens) {
     }
     return !itens.empty();
 }
-// Extrai os itens cujo nome comeca com prefixo para destino, tirando
-// o prefixo do caminho. Devolve quantos extraiu, ou -1 em erro.
+// Extracts the items whose name starts with the prefix into the
+// destination, stripping the prefix from the path. Returns how many
+// were extracted, or -1 on error.
 static int extrairPayload(const std::vector<ItemPayload>& itens,
                           const std::string& prefixo, const fs::path& destino) {
     int n = 0;
@@ -168,7 +170,7 @@ static bool escolherPasta(const wchar_t* titulo, fs::path& saida) {
     return ok;
 }
 
-static bool gSemPerguntas = false;  // --yes: so console, sem caixa
+static bool gSemPerguntas = false;  // --yes: console only, no dialog box
 static void avisar(const std::string& texto, bool erro = false) {
     printf("%s\n", texto.c_str());
     if (!gSemPerguntas)
@@ -176,7 +178,7 @@ static void avisar(const std::string& texto, bool erro = false) {
                     MB_OK | (erro ? MB_ICONERROR : MB_ICONINFORMATION));
 }
 
-// Roda um programa esperando terminar; devolve o codigo de saida.
+// Runs a program and waits for it to finish; returns the exit code.
 static int rodar(const fs::path& exe, const std::wstring& args,
                  const fs::path& pastaTrabalho) {
     std::wstring cmd = L"\"" + exe.wstring() + L"\" " + args;
@@ -197,7 +199,7 @@ static int rodar(const fs::path& exe, const std::wstring& args,
 
 struct Opcoes {
     fs::path jogo, destino;
-    bool sim = false;       // --yes: sem perguntas (automacao/teste)
+    bool sim = false;       // --yes: no prompts (automation/testing)
     bool ps3 = false, ps4 = false;
 };
 static Opcoes lerOpcoes(int argc, char** argv) {

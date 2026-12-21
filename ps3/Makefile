@@ -1,12 +1,13 @@
-# TrueLove PS3 — VM inteira (PSL1GHT, sem SDL).
-# Uso: export PS3DEV=~/ps3dev PSL1GHT=~/ps3dev && make
-# Gera truelove-ps3.pkg (RPCS3) e truelove-ps3.gnpdrm.pkg (HEN/CFW).
-# O núcleo (VM/render/audio/UI/save) compila do mesmo src/ do port
-# Linux: no repo SRC_INC=../src; no lab SRC_INC=../linux_port/src.
-# Nenhum asset do jogo entra no pacote: DATE/DATG/MRS/MIDI/EFF são
-# externos (USRDIR/gamefiles/ ou USB). A tradução PT-BR própria
-# acompanha em USRDIR/Datebr (igual à
-# distribuição Linux), copiada no build de DATEBR.
+# TrueLove PS3 -- full VM (PSL1GHT, no SDL).
+# Usage: export PS3DEV=~/ps3dev PSL1GHT=~/ps3dev && make
+# Produces truelove-ps3.pkg (RPCS3) and truelove-ps3.gnpdrm.pkg (HEN/CFW).
+# The core (VM/render/audio/UI/save) compiles from the same src/ as
+# the Linux port: in the repo SRC_INC=../src; in the lab
+# SRC_INC=../linux_port/src.
+# No game asset enters the package: DATE/DATG/MRS/MIDI/EFF are
+# external (USRDIR/gamefiles/ or USB). The own PT-BR translation
+# ships in USRDIR/Datebr (same as the
+# Linux distribution), copied at build time from DATEBR.
 
 TITLE       := TrueLove PS3
 APPID       := TRUL00001
@@ -17,7 +18,7 @@ PKGFILES    := pkgfiles
 SRC_INC     ?= ../src
 DATEBR      ?= ../lang/pt-br-propria/Datebr
 
-# Arte do jogo (art/): ICON0 320x176, PIC1 1920x1080, PIC0 1000x560.
+# Game art (art/): ICON0 320x176, PIC1 1920x1080, PIC0 1000x560.
 ICON0       := art/ICON0.PNG
 
 include $(PS3DEV)/ppu_rules
@@ -29,7 +30,7 @@ OFILES      := main.o $(CORE:%=%.o)
 INCLUDES    := -I$(SRC_INC) $(LIBPSL1GHT_INC)
 CXXFLAGS    := -O2 -std=gnu++17 -DTRUELOVE_PSL1GHT -include std_thread_shim.hpp -Wall -Wno-unused-parameter \
                -fno-exceptions -fno-rtti $(MACHDEP) $(INCLUDES)
-# O núcleo usa exceções (try/catch nos loaders): compila com elas.
+# The core uses exceptions (try/catch in the loaders): build with them.
 CXXFLAGS    := -O2 -std=gnu++17 -DTRUELOVE_PSL1GHT -include std_thread_shim.hpp -Wall -Wno-unused-parameter \
                $(MACHDEP) $(INCLUDES)
 CFLAGS      := -O2 -Wall $(MACHDEP) $(INCLUDES)

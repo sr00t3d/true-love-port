@@ -1,17 +1,17 @@
-// Apresentação do BGM em streaming (§62) via Mix_HookMusic.
+// Streaming BGM playback (§62) via Mix_HookMusic.
 //
-// Antes (§30) a faixa inteira era renderizada em fundo e tocada
-// como um Mix_Chunk em loop no canal 0: o primeiro som esperava
-// ~5 s numa faixa longa. Enfileirar chunks no canal foi excluído
-// no §30 pelo risco de emenda (clique/gap entre chunks). O hook de
-// música do SDL2_mixer elimina a emenda por construção: um único
-// callback de áudio copia amostras contíguas do buffer crescente
-// do AudioService (readMusicStream), inclusive através do wrap do
-// loop, e os efeitos continuam sendo mixados pelo SDL2_mixer nos
-// canais por cima, como antes. O ganho dinâmico (volume da música
-// x volume do usuário x mudo) é aplicado no callback, equivalente
-// ao Mix_Volume do canal antigo; o PCM do stream em si é
-// byte-idêntico ao render inteiro (prova em test_bgm_stream.py).
+// Before (§30) the whole track was rendered in the background and played
+// as a looping Mix_Chunk on channel 0: the first sound waited
+// ~5 s on a long track. Queueing chunks on the channel was ruled out
+// in §30 due to the seam risk (click/gap between chunks). SDL2_mixer's
+// music hook eliminates the seam by construction: a single
+// audio callback copies contiguous samples from the AudioService's
+// growing buffer (readMusicStream), including across the loop
+// wrap, and effects keep being mixed by SDL2_mixer on the
+// channels on top, as before. The dynamic gain (music volume
+// x user volume x mute) is applied in the callback, equivalent
+// to the old channel's Mix_Volume; the stream PCM itself is
+// byte-identical to the full render (proof in test_bgm_stream.py).
 #pragma once
 #ifdef HAVE_SDL_MIXER
 #include "audio_service.hpp"
@@ -23,7 +23,7 @@
 
 class MusicPlayer {
 public:
-    // Instala o hook uma vez, logo após Mix_OpenAudio.
+    // Installs the hook once, right after Mix_OpenAudio.
     void attach(AudioService* audio, double userGain, bool muted) {
         audio_ = audio;
         userGain_ = userGain;
@@ -31,7 +31,7 @@ public:
         recomputeGain();
         Mix_HookMusic(&MusicPlayer::hook, this);
     }
-    // Remove o hook antes de Mix_CloseAudio/destruir o AudioService.
+    // Removes the hook before Mix_CloseAudio/destroying the AudioService.
     void detach() {
         SDL_LockAudio();
         playing_.store(false);
@@ -67,7 +67,7 @@ private:
     }
     static void hook(void* arg, Uint8* stream, int len) {
         auto* self = static_cast<MusicPlayer*>(arg);
-        // Buffer entra em silêncio; sem música, continua silêncio.
+        // Buffer starts silent; with no music, it stays silent.
         if (!self->playing_.load() || !self->audio_) {
             std::memset(stream, 0, size_t(len));
             return;
@@ -80,7 +80,7 @@ private:
     std::atomic<bool> playing_{false};
     std::atomic<bool> muted_{false};
     std::atomic<double> gain_{0.0};
-    double volumeGain_{0.5}; // volume da música / 1000
-    double userGain_{1.0};   // --volume / 100
+    double volumeGain_{0.5}; // music volume / 1000
+    double userGain_{1.0};   //--volume / 100
 };
 #endif // HAVE_SDL_MIXER

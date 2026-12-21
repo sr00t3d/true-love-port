@@ -1,22 +1,22 @@
 #!/bin/bash
-# Build cross do TrueLove para Windows x86_64 + zip limpo.
+# Cross build of TrueLove for Windows x86_64 + clean zip.
 #
-# Pre-requisitos em pasta do usuario (sem pacote de sistema):
-#   llvm-mingw (ucrt, ubuntu x86_64) extraido, SDL2-devel mingw e
-#   SDL2_mixer-devel mingw extraidos. Variaveis:
-#     LLVM_MINGW   pasta do llvm-mingw
-#     SDL2_DIR     pasta SDL2-X.Y.Z extraida (contem x86_64-w64-mingw32)
-#     SDL2_MIXER_DIR pasta SDL2_mixer-X.Y.Z extraida
-#     DIST_DIR     onde o zip nasce (padrao: ../dist do lab)
-# Uso: LLVM_MINGW=... SDL2_DIR=... SDL2_MIXER_DIR=... \
+# Prerequisites in a user folder (no system package):
+#   llvm-mingw (ucrt, ubuntu x86_64) extracted, SDL2-devel mingw and
+#   SDL2_mixer-devel mingw extracted. Variables:
+#     LLVM_MINGW   llvm-mingw folder
+#     SDL2_DIR     extracted SDL2-X.Y.Z folder (contains x86_64-w64-mingw32)
+#     SDL2_MIXER_DIR extracted SDL2_mixer-X.Y.Z folder
+#     DIST_DIR     where the zip is born (default: ../dist in the lab)
+# Usage: LLVM_MINGW=... SDL2_DIR=... SDL2_MIXER_DIR=... \
 #        windows/build-windows.sh
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/.." && pwd)"
 VERSION="$(cat "$ROOT/VERSION")"
-: "${LLVM_MINGW:?defina LLVM_MINGW}"
-: "${SDL2_DIR:?defina SDL2_DIR}"
-: "${SDL2_MIXER_DIR:?defina SDL2_MIXER_DIR}"
+: "${LLVM_MINGW:?set LLVM_MINGW}"
+: "${SDL2_DIR:?set SDL2_DIR}"
+: "${SDL2_MIXER_DIR:?set SDL2_MIXER_DIR}"
 DIST_DIR="${DIST_DIR:-$ROOT/dist}"
 BUILD="$HERE/build-windows"
 STAGE="$HERE/stage/TrueLove-Windows-$VERSION-x86_64"
@@ -31,8 +31,8 @@ cmake -S "$HERE" -B "$BUILD" -G Ninja \
   -DCMAKE_BUILD_TYPE=Release
 cmake --build "$BUILD" -j"$(nproc)"
 
-# Zip limpo: exe + DLLs oficiais + traducao propria + README.
-# Sem arquivos do jogo, sem SAVE/END, sem soundfont, sem SekaiVN.
+# Clean zip: exe + official DLLs + own translation + README.
+# No game files, no SAVE/END, no soundfont, no SekaiVN.
 rm -rf "$HERE/stage"
 mkdir -p "$STAGE/lang/pt-br-propria" "$STAGE/gamefiles" "$DIST_DIR"
 cp "$BUILD/TrueLove.exe" "$STAGE/"
@@ -47,13 +47,13 @@ DATE, DATG, MRS, MIDI, EFF
 included translation.) Do not copy SAVE/END: the game creates
 its own save in %APPDATA%\TrueLove on first run.
 
-Copie para esta pasta os arquivos legitimos do seu jogo:
+Copy your own legitimate game files into this folder:
 DATE, DATG, MRS, MIDI, EFF
-(Ingles usa DATE, alemao usa DATG, portugues usa a traducao
-incluida.) Nao copie SAVE/END: o jogo cria o proprio save em
-%APPDATA%\TrueLove na primeira execucao.
+(English uses DATE, German uses DATG, Portuguese uses the
+included translation.) Do not copy SAVE/END: the game creates
+its own save in %APPDATA%\TrueLove on first run.
 EOF
-# Licencas das DLLs redistribuidas.
+# Licenses of the redistributed DLLs.
 mkdir -p "$STAGE/licenses"
 for f in "$SDL2_DIR"/LICENSE* "$SDL2_DIR"/*/LICENSE*; do
   [ -f "$f" ] && cp "$f" "$STAGE/licenses/SDL2-LICENSE.txt" && break

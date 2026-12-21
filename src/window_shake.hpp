@@ -1,35 +1,35 @@
-// Sacudida de janela do opcode 0x3b (secao 63, 0.1.33).
+// Window shake for opcode 0x3b (section 63, 0.1.33).
 //
-// Parametros provados no binario original (T_LOVE95.EXE):
-// - Handler 0x40bca0 (docs/pseudos/pseudo_0x40bca0.c): corpo do
-//   opcode e [count:u8][dx:i8][dy:i8]; grava dx em display+0x24d4,
-//   dy em +0x24d8, count em +0x24dc, counter(+0x24e0)=0 e
-//   state(+0x243c)=0. Amplitude e duracao vem do script, nao sao
-//   constantes do engine: duracao = (2*count+2) ticks de display.
-// - Tick 0x40f719 (docs/full_disasm.txt f719-f866): se
-//   counter>=count, conclui (op=-1) chamando 0x20438, o
-//   CenterWindow do MFC (recentra com clamp na area util, flags
-//   SWP 0x15). Senao le o retangulo atual da janela e move
-//   relativo a ele: state 0: -d (state=1); state 1: +2d
-//   (state=2); state 2: -2d, counter++ (state=1). Ou seja, a
-//   janela oscila entre base-d e base+d, um passo por tick, e
-//   termina em base-d antes de recentrar. O move usa o wrapper
-//   0x1df00 (SetWindowPos) com flags 5 (SWP_NOSIZE|SWP_NOZORDER).
-// - Ritmo: OnIdle 0x401a30 so ticka quando now > ultimo+17 ms
-//   (gate ja modelado em RenderService::tick, secao 30).
+// Parameters proven in the original binary (T_LOVE95.EXE):
+// - Handler 0x40bca0 (docs/pseudos/pseudo_0x40bca0.c): the opcode
+//   body is [count:u8][dx:i8][dy:i8]; it writes dx to display+0x24d4,
+//   dy to +0x24d8, count to +0x24dc, counter(+0x24e0)=0 and
+//   state(+0x243c)=0. Amplitude and duration come from the script; they are not
+//   engine constants: duration = (2*count+2) display ticks.
+// - Tick 0x40f719 (docs/full_disasm.txt f719-f866): if
+//   counter>=count, it completes (op=-1) by calling 0x20438, the
+//   MFC CenterWindow (re-centers clamped to the usable area, SWP flags
+//   0x15). Otherwise it reads the window's current rectangle and moves
+//   relative to it: state 0: -d (state=1); state 1: +2d
+//   (state=2); state 2: -2d, counter++ (state=1). That is, the
+//   window oscillates between base-d and base+d, one step per tick, and
+//   ends at base-d before re-centering. The move uses the wrapper
+//   0x1df00 (SetWindowPos) with flags 5 (SWP_NOSIZE|SWP_NOZORDER).
+// - Pacing: OnIdle 0x401a30 only ticks when now > last+17 ms
+//   (gate already modeled in RenderService::tick, section 30).
 //
-// O RenderService ja modela count/dx/dy e expoe shakeOffset()
-// (-d/+d/0,0). Este modulo e a metade que faltava: aplicar o
-// offset na janela SDL de verdade. Diferencas deliberadas em
-// relacao ao original, por requisito do port: restaura a posicao
-// exata de antes da sacudida (o original recentra; se a janela
-// ja estava centrada, o resultado e o mesmo), nunca rouba foco
-// (SDL_SetWindowPosition nao levanta nem ativa a janela; o
-// SetWindowPos original nem passava SWP_NOACTIVATE no move),
-// clamp na area util do display para nao sair da tela, e no-op
-// seguro sem janela real (fullscreen, minimizada/oculta, driver
-// dummy/offscreen de headless). Arrastar a janela no meio da
-// sacudida desloca a base junto, como o move relativo original.
+// The RenderService already models count/dx/dy and exposes shakeOffset()
+// (-d/+d/0,0). This module is the missing half: applying the
+// offset to the real SDL window. Deliberate differences from
+// the original, as a port requirement: it restores the exact position
+// from before the shake (the original re-centers; if the window
+// was already centered, the result is the same), never steals focus
+// (SDL_SetWindowPosition neither raises nor activates the window; the
+// original SetWindowPos did not even pass SWP_NOACTIVATE on the move),
+// clamping to the display's usable area so it does not leave the screen, and a safe
+// no-op with no real window (fullscreen, minimized/hidden, headless
+// dummy/offscreen driver). Dragging the window midway through the
+// shake shifts the base along with it, like the original relative move.
 #pragma once
 
 #include <algorithm>
@@ -42,9 +42,9 @@ struct Bounds {
     int x{}, y{}, w{}, h{};
 };
 
-// Alvo clampado: janela inteira dentro da area util quando ela
-// cabe; se nao cabe num eixo, esse eixo nao se move (fica na
-// base), para a sacudida nunca empurrar a janela para fora.
+// Clamped target: the whole window inside the usable area when it
+// fits; if it does not fit on an axis, that axis does not move (it stays at the
+// base), so the shake never pushes the window out.
 inline std::pair<int, int> clampTarget(int baseX, int baseY,
                                        int offX, int offY,
                                        int winW, int winH,
@@ -64,18 +64,18 @@ inline std::pair<int, int> clampTarget(int baseX, int baseY,
     return {tx, ty};
 }
 
-// Maquina de estado pura (sem SDL): recebe o offset corrente do
-// RenderService e a posicao atual da janela a cada frame e
-// devolve a posicao a aplicar, ou nullopt se nada muda.
+// Pure state machine (no SDL): it receives the RenderService's current
+// offset and the window's current position each frame and
+// returns the position to apply, or nullopt if nothing changes.
 struct State {
     bool active{false};
-    int baseX{}, baseY{};       // posicao exata a restaurar
-    int lastTargetX{}, lastTargetY{}; // ultimo alvo aplicado
+    int baseX{}, baseY{};       // exact position to restore
+    int lastTargetX{}, lastTargetY{}; // last applied target
     int lastOffX{}, lastOffY{};
 
-    // movable=false (fullscreen/dummy/minimizada): no-op seguro;
-    // se uma sacudida estava ativa e o offset zerou, so encerra
-    // o estado sem mover (a janela ja nao esta onde estava).
+    // movable=false (fullscreen/dummy/minimized): safe no-op;
+    // if a shake was active and the offset reached zero, it only ends
+    // the state without moving (the window is no longer where it was).
     std::optional<std::pair<int, int>> update(
             std::pair<int, int> offset, int curX, int curY,
             int winW, int winH,
@@ -94,9 +94,9 @@ struct State {
             lastTargetY = curY;
             lastOffX = lastOffY = 0;
         } else if (curX != lastTargetX || curY != lastTargetY) {
-            // Usuario arrastou (ou o WM ajustou) no meio da
-            // sacudida: a base acompanha, como no move relativo
-            // do original; a restauracao vai para a nova base.
+            // The user dragged (or the WM adjusted) midway through the
+            // shake: the base follows, as in the original's relative
+            // move; restoration goes to the new base.
             baseX += curX - lastTargetX;
             baseY += curY - lastTargetY;
             lastTargetX = curX;
@@ -104,7 +104,7 @@ struct State {
         }
         if (offset == std::pair<int, int>{lastOffX, lastOffY} &&
             offset != std::pair<int, int>{0, 0})
-            return std::nullopt; // mesmo passo, nada a fazer
+            return std::nullopt; // same step, nothing to do
         lastOffX = offset.first;
         lastOffY = offset.second;
         if (offset == std::pair<int, int>{0, 0}) {
@@ -112,7 +112,7 @@ struct State {
             lastTargetX = baseX;
             lastTargetY = baseY;
             if (curX == baseX && curY == baseY) return std::nullopt;
-            return std::pair<int, int>{baseX, baseY}; // exata
+            return std::pair<int, int>{baseX, baseY}; // exact
         }
         const auto target = clampTarget(baseX, baseY, offset.first,
                                         offset.second, winW, winH,
@@ -124,23 +124,23 @@ struct State {
         return target;
     }
 
-    // Encerra sem mover (troca p/ fullscreen, quit): o proximo
-    // offset nao-zero comeca uma sacudida nova da posicao atual.
+    // Ends without moving (switch to fullscreen, quit): the next
+    // non-zero offset starts a new shake from the current position.
     void cancel() { active = false; lastOffX = lastOffY = 0; }
 };
 
 } // namespace window_shake
 
 #ifdef TRUELOVE_WINDOW_SHAKE_SDL
-// Cola SDL (incluir <SDL.h> antes e definir a macro): usada pelo
-// app e pelo truelove_ui; o selftest usa so a parte pura acima.
+// SDL glue (include <SDL.h> first and define the macro): used by the
+// app and by truelove_ui; the selftest uses only the pure part above.
 #include <cstdio>
 #include <cstring>
 #include <string>
 
 namespace window_shake {
 
-// Driver sem janela real: headless/dummy/offscreen viram no-op.
+// Driver with no real window: headless/dummy/offscreen become a no-op.
 inline bool driverHasRealWindow() {
     const char* drv = SDL_GetCurrentVideoDriver();
     if (!drv) return false;
@@ -155,10 +155,10 @@ inline bool windowMovable(SDL_Window* win) {
                  SDL_WINDOW_FULLSCREEN_DESKTOP |
                  SDL_WINDOW_MINIMIZED | SDL_WINDOW_HIDDEN))
         return false;
-    // Janela cobrindo o display inteiro tambem nao se move.
-    // (Sem WM -- Xvfb de teste -- o SDL nem poe o bit de
-    // fullscreen: medido flags=0x204; por isso o app tambem
-    // passa o estado de fullscreen que ele proprio controla.)
+    // A window covering the whole display does not move either.
+    // (With no WM -- test Xvfb -- SDL does not even set the fullscreen
+    // bit: measured flags=0x204; that is why the app also
+    // passes the fullscreen state it controls itself.)
     int winW = 0, winH = 0;
     SDL_GetWindowSize(win, &winW, &winH);
     const int disp = SDL_GetWindowDisplayIndex(win);
@@ -169,10 +169,10 @@ inline bool windowMovable(SDL_Window* win) {
     return true;
 }
 
-// Aplica o offset corrente na janela. Loga WINDOW_SHAKE a cada
-// move real (base/offset/alvo/posicao lida de volta), o que
-// tambem serve de medida em display virtual. Nunca levanta nem
-// foca a janela: so SDL_SetWindowPosition.
+// Applies the current offset to the window. Logs WINDOW_SHAKE on each
+// real move (base/offset/target/position read back), which
+// also serves as a measurement on a virtual display. It never raises or
+// focuses the window: only SDL_SetWindowPosition.
 inline void applyToWindow(State& st, SDL_Window* win,
                           std::pair<int, int> offset,
                           bool allowMove = true) {

@@ -4,13 +4,13 @@
 #include <stdexcept>
 
 static uint16_t be16(const std::vector<uint8_t>& d, size_t p) {
-    if (p + 2 > d.size()) throw std::runtime_error(".DAT truncado ao ler u16BE");
+    if (p + 2 > d.size()) throw std::runtime_error(".DAT truncated while reading u16BE");
     return uint16_t((uint16_t(d[p]) << 8) | d[p + 1]);
 }
 
-// Inversa da codificação de um byte de payload de registro (ver tl_dat.py):
-// XOR com a chave, ROR-2, NOT, ou identidade para plain. A transformação é
-// 1:1 por byte, então decodificar in place preserva o layout do arquivo.
+// Inverse of the encoding of one record payload byte (see tl_dat.py):
+// XOR with the key, ROR-2, NOT, or identity for plain. The transform is
+// 1:1 per byte, so decoding in place preserves the file layout.
 static uint8_t decodeByte(uint8_t b, const std::string& mode, uint8_t key) {
     if (mode == "xor") return uint8_t(b ^ key);
     if (mode == "ror2") return uint8_t((b >> 2) | (b << 6));
@@ -18,11 +18,11 @@ static uint8_t decodeByte(uint8_t b, const std::string& mode, uint8_t key) {
     return b;
 }
 
-// Tradução de um offset bruto (absoluto no arquivo) para o buffer lógico.
-// Caminha a tabela de registros: cada registro contribui com magic (+ chave
-// XOR), payload e terminador, todos nas mesmas posições nos dois buffers —
-// a decodificação só troca o valor dos bytes do payload/terminador. Offsets
-// fora dos registros (cabeçalho) passam intactos.
+// Translation of a raw offset (absolute in the file) to the logical buffer.
+// Walks the record table: each record contributes magic (+ XOR
+// key), payload and terminator, all at the same positions in both buffers —
+// decoding only changes the value of the payload/terminator bytes. Offsets
+// outside the records (header) pass through untouched.
 static size_t rawToLogicalOffset(const DatScript& s, size_t rawOff) {
     for (const auto& rec : s.records) {
         const size_t headerLen = rec.mode == "xor" ? 3 : 2;
@@ -41,9 +41,9 @@ static void buildLogicalBuffer(DatScript& out) {
         const uint8_t key = rec.mode == "xor" ? out.raw[rec.fileOffset + 2] : 0;
         for (size_t i = 0; i < rec.bytes.size(); ++i)
             out.logical[payloadStart + i] = decodeByte(out.raw[payloadStart + i], rec.mode, key);
-        // O terminador também é decodificado in place: no buffer lógico ele
-        // é o 0x1A literal, como nos membros plain. O último registro pode
-        // terminar em EOF sem terminador.
+        // The terminator is also decoded in place: in the logical buffer it
+        // is the literal 0x1A, as in plain members. The last record may
+        // end at EOF with no terminator.
         const size_t term = payloadStart + rec.bytes.size();
         if (term < out.raw.size())
             out.logical[term] = decodeByte(out.raw[term], rec.mode, key);
@@ -71,8 +71,8 @@ static DatScript parseDat(std::vector<uint8_t> d) {
         return table;
     }
     if (d.size() >= 2 && (be16(d, 0) == 0x89ce || be16(d, 0) == 0x97d1))
-        throw std::runtime_error("membro usa magic de scramble no cabeçalho; não é cabeçalho de script");
-    if (d.size() < 12) throw std::runtime_error(".DAT pequeno demais");
+        throw std::runtime_error("member uses scramble magic in the header; it is not a script header");
+    if (d.size() < 12) throw std::runtime_error(".DAT too small");
     DatScript out; out.raw = d; size_t p = 0;
     out.bytecodeBase = be16(d, p); p += 2;
     bool terminator = false;
@@ -81,16 +81,16 @@ static DatScript parseDat(std::vector<uint8_t> d) {
         if (a == 0x000a) { terminator = true; break; }
         out.anchors.push_back(a);
     }
-    if (!terminator || p + 8 > d.size()) throw std::runtime_error("header .DAT inválido");
-    // A versão textual ocupa 8 bytes (ex.: 'ver 1.17').
+    if (!terminator || p + 8 > d.size()) throw std::runtime_error("invalid .DAT header");
+    // The text version takes 8 bytes (e.g. 'ver 1.17').
     out.version.assign(d.begin() + p, d.begin() + p + 8); p += 8;
     while (p < d.size()) {
         const size_t recordAt = p;
-        if (p + 2 > d.size()) throw std::runtime_error("cabeçalho de registro truncado");
+        if (p + 2 > d.size()) throw std::runtime_error("truncated record header");
         const uint16_t magic = be16(d, p); p += 2;
         uint8_t key = 0;
         if (magic == 0x89ce) {
-            if (p == d.size()) throw std::runtime_error("registro XOR sem chave");
+            if (p == d.size()) throw std::runtime_error("XOR record without a key");
             key = d[p++];
         }
         DatRecord rec; rec.fileOffset = recordAt;
@@ -102,7 +102,7 @@ static DatScript parseDat(std::vector<uint8_t> d) {
             rec.bytes.push_back(b);
         }
         // The final plain record may end at EOF; earlier records use 0x1a.
-        if (!ended && p != d.size()) throw std::runtime_error("registro .DAT sem terminador 0x1a");
+        if (!ended && p != d.size()) throw std::runtime_error(".DAT record without a 0x1a terminator");
         out.records.push_back(std::move(rec));
     }
     buildLogicalBuffer(out);
@@ -111,27 +111,27 @@ static DatScript parseDat(std::vector<uint8_t> d) {
 
 DatScript readDatScript(const std::string& path) {
     std::ifstream f(path, std::ios::binary);
-    if (!f) throw std::runtime_error("não foi possível abrir: " + path);
+    if (!f) throw std::runtime_error("could not open: " + path);
     return parseDat(std::vector<uint8_t>((std::istreambuf_iterator<char>(f)), {}));
 }
 
 static std::vector<uint8_t> readWholeFile(const std::string& path) {
     std::ifstream f(path, std::ios::binary);
-    if (!f) throw std::runtime_error("não foi possível abrir: " + path);
+    if (!f) throw std::runtime_error("could not open: " + path);
     return std::vector<uint8_t>((std::istreambuf_iterator<char>(f)), {});
 }
 
-// TOC do container: u16LE tocBytes + entradas [nome12][u32LE start_abs].
-// Membro k = [start_k, start_{k+1}); a sentinela final sem nome tem
-// start == tamanho do arquivo e não é um membro. Archives sintéticos sem
-// sentinela também são aceitos (último membro vai até EOF).
+// Container TOC: u16LE tocBytes + entries [name12][u32LE start_abs].
+// Member k = [start_k, start_{k+1}); the final unnamed sentinel has
+// start == file size and is not a member. Synthetic archives without a
+// sentinel are also accepted (last member runs to EOF).
 static std::vector<DatArchiveMember> parseArchiveToc(
         const std::vector<uint8_t>& a) {
-    if (a.size() < 2) throw std::runtime_error("arquivo de archive truncado");
+    if (a.size() < 2) throw std::runtime_error("truncated archive file");
     const uint16_t tocBytes = uint16_t(a[0] | (uint16_t(a[1]) << 8));
     const size_t count = tocBytes / 16, dataStart = 2 + tocBytes;
     if (tocBytes % 16 || dataStart > a.size())
-        throw std::runtime_error("TOC do archive inválido");
+        throw std::runtime_error("invalid archive TOC");
     struct Entry { std::string name; size_t start; };
     std::vector<Entry> entries;
     for (size_t i = 0; i < count; ++i) {
@@ -144,17 +144,17 @@ static std::vector<DatArchiveMember> parseArchiveToc(
             (uint32_t(a[entry + 14]) << 16) |
             (uint32_t(a[entry + 15]) << 24);
         if (start < dataStart || start > a.size())
-            throw std::runtime_error("offset de membro no TOC inválido");
+            throw std::runtime_error("invalid member offset in the TOC");
         if (!entries.empty() && start < entries.back().start)
-            throw std::runtime_error("TOC do archive não monotônico");
+            throw std::runtime_error("archive TOC is not monotonic");
         entries.push_back({name, start});
     }
     std::vector<DatArchiveMember> members;
     for (size_t i = 0; i < entries.size(); ++i) {
         if (entries[i].name.empty()) {
-            // Sentinela: só é válida como última entrada, em EOF.
+            // Sentinel: only valid as the last entry, at EOF.
             if (i + 1 != entries.size() || entries[i].start != a.size())
-                throw std::runtime_error("sentinela do TOC inválida");
+                throw std::runtime_error("invalid TOC sentinel");
             break;
         }
         const size_t end = (i + 1 < entries.size()) ? entries[i + 1].start
@@ -173,7 +173,7 @@ DatScript readDatScript(const std::string& path, const std::string& memberName) 
                                                  archive.begin() + m.end));
         }
     }
-    throw std::runtime_error("membro não encontrado no archive: " + memberName);
+    throw std::runtime_error("member not found in archive: " + memberName);
 }
 
 std::vector<DatArchiveMember> listDatArchiveMembers(const std::string& path) {
@@ -188,7 +188,7 @@ std::vector<uint8_t> readArchiveMemberBytes(const std::string& path,
             return std::vector<uint8_t>(archive.begin() + m.begin,
                                         archive.begin() + m.end);
     }
-    throw std::runtime_error("membro não encontrado no archive: " + memberName);
+    throw std::runtime_error("member not found in archive: " + memberName);
 }
 
 ArchiveData loadArchive(const std::string& path) {

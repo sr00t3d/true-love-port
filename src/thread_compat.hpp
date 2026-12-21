@@ -1,12 +1,12 @@
-// Compatibilidade de thread/mutex do núcleo compartilhado.
+// Thread/mutex compatibility for the shared core.
 //
-// Linux e PS4 têm std::mutex/std::thread de verdade: tl:: é só
-// apelido. O libstdc++ do PPU (PS3/PSL1GHT) foi compilado sem
-// gthreads — std::mutex não existe e std::thread não cria thread —
-// então no PS3 tl:: é implementado sobre o pthread do PSL1GHT, que
-// é o caminho real do console. Semântica igual nos três: mutex
-// não recursivo, thread com join no destrutor se ainda joinable
-// (o núcleo sempre faz join/cancela antes, como no Linux).
+// Linux and PS4 have real std::mutex/std::thread: tl:: is just an
+// alias. The PPU libstdc++ (PS3/PSL1GHT) was built without
+// gthreads — std::mutex does not exist and std::thread creates no thread —
+// so on PS3 tl:: is implemented on PSL1GHT pthread, which
+// is the console's real path. Same semantics on all three: non-recursive
+// mutex, thread joined in the destructor if still joinable
+// (the core always joins/cancels beforehand, as on Linux).
 #pragma once
 
 #if defined(TRUELOVE_PSL1GHT)

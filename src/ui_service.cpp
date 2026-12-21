@@ -113,13 +113,13 @@ bool UiService::handleEvent(const UiEvent& ev) {
         return true;
     }
     if(state_==UiState::Paused) {
-        // Clique na janela é o gesto que devolve o foco no WM; o SDL
-        // pode entregar o botão antes do FOCUS_GAINED. Ignorar esse
-        // clique (e todos, se o gained se perder) deixava o input
-        // morto depois de alt-tab/captura — relato na
-        // tela de nome, log terminando em focus_lost. Clique
-        // despausa e segue o caminho normal; tecla/move seguem
-        // ignorados enquanto pausado.
+        // Clicking the window is the gesture that returns focus in the WM; SDL
+        // may deliver the button before FOCUS_GAINED. Ignoring that
+        // click (and all of them, if the gained event got lost) left input
+        // dead after alt-tab/capture — reported on the
+        // name screen, log ending in focus_lost. A click
+        // unpauses and follows the normal path; key/move stay
+        // ignored while paused.
         if(ev.type==UiEventType::MouseDownLeft ||
            ev.type==UiEventType::MouseDownRight)
             setState(stateBeforePause_,"click_regains_focus");
@@ -130,17 +130,17 @@ bool UiService::handleEvent(const UiEvent& ev) {
     if(ev.type==UiEventType::Tick) {
         if(waitTimeoutMs_>0 && state_==UiState::WaitingInput &&
            waitSinceMs_>=0 && ev.nowMs-waitSinceMs_>=waitTimeoutMs_) {
-            // Timeout é sinal ao host, não salto na VM: o engine não
-            // tem timeout de espera documentado nos pseudos.
+            // Timeout is a signal to the host, not a VM jump: the engine has no
+            // documented wait timeout in the pseudos.
             setState(UiState::Timeout,"wait_timeout");
             ++eventsHandled_;
             return true;
         }
-        return ignored("tick_sem_efeito");
+        return ignored("tick_no_effect");
     }
-    // Teclas com semântica no poll síncrono/estado 5 (FUN_00404550):
-    // Enter/Espaço confirmam, Esc cancela. Outras teclas não têm
-    // semântica documentada e são ignoradas, nunca inventadas.
+    // Keys with semantics in the synchronous poll/state 5 (FUN_00404550):
+    // Enter/Space confirm, Esc cancels. Other keys have no
+    // documented semantics and are ignored, never invented.
     if(ev.type==UiEventType::KeyEnter || ev.type==UiEventType::KeySpace ||
        ev.type==UiEventType::KeyEscape) {
         ScriptedInput in;
@@ -149,9 +149,9 @@ bool UiService::handleEvent(const UiEvent& ev) {
                                                    InputKind::KeyEscape;
         in.label="real_key";
         if(in.kind!=InputKind::KeyEscape && lastMouseGame_ && !waitState5_) {
-            // Poll síncrono: Enter/Espaço confirma a seleção sob o
-            // mouse: hover sintético primeiro, confirmação pendente
-            // (ver header). Estado 5: tecla vai direto, uma seleção.
+            // Synchronous poll: Enter/Space confirms the selection under the
+            // mouse: synthetic hover first, pending confirmation
+            // (see header). State 5: the key goes straight through, one selection.
             ScriptedInput hover;
             hover.kind=InputKind::Hover;
             hover.x=uint16_t(lastMouseGame_->first);
@@ -174,22 +174,22 @@ bool UiService::handleEvent(const UiEvent& ev) {
     }
     if(ev.type==UiEventType::KeyOther || ev.type==UiEventType::KeyUp ||
        ev.type==UiEventType::KeyDown)
-        return ignored("tecla_sem_semantica");
-    // Mouse: converte janela -> jogo; fora do letterbox não é clique.
+        return ignored("key_no_semantics");
+    // Mouse: converts window -> game; outside the letterbox it is not a click.
     const auto game=viewport_.windowToGame(ev.windowX, ev.windowY);
-    if(!game) return ignored("fora_do_letterbox");
+    if(!game) return ignored("outside_letterbox");
     const uint16_t gx=uint16_t(game->first), gy=uint16_t(game->second);
     ScriptedInput in;
     in.x=gx; in.y=gy; in.label="real_mouse";
     lastMouseGame_=std::make_pair(int(gx),int(gy));
     vm_.setMousePos(gx,gy);
     if(ev.type==UiEventType::MouseMove) {
-        // Movimento real só atualiza a posição (highlight no engine).
-        // NUNCA entra na fila como Hover: na fila determinística hover
-        // sobre item SELECIONA, então movimentos acumulados navegavam
-        // sozinhos pelos menus após um clique — no título, passar o
-        // mouse sobre QUIT e depois sobre o "sim" fechava o jogo sem
-        // clique novo (bug reportado).
+        // Real movement only updates the position (highlight in the engine).
+        // It NEVER enters the queue as Hover: in the deterministic queue, hover
+        // over an item SELECTS it, so accumulated movements navigated
+        // through the menus on their own after a click — on the title screen, moving the
+        // mouse over QUIT and then over the "sim" closed the game with no
+        // new click (reported bug).
         ++eventsHandled_;
         log("event seq="+std::to_string(eventSeq_)+" type=mouse_move window="+
             std::to_string(ev.windowX)+","+std::to_string(ev.windowY)+
@@ -200,8 +200,8 @@ bool UiService::handleEvent(const UiEvent& ev) {
     switch(ev.type) {
     case UiEventType::MouseDownLeft:
         mouseDownLeft_=true;
-        // Estado 4 do 0xa6: o clique despacha o alvo instalado
-        // (selectClickTarget), não entra na fila do poll.
+        // 0xa6 state 4: the click dispatches the installed target
+        // (selectClickTarget); it does not enter the poll queue.
         if(waitingClickTarget_ && vm_.clickInteractionMode()==4) {
             waitingClickTarget_=false;
             VmStep r=vm_.selectClickTarget(false);
@@ -228,18 +228,18 @@ bool UiService::handleEvent(const UiEvent& ev) {
         break;
     case UiEventType::MouseUpLeft:
         mouseDownLeft_=false;
-        return ignored("mouse_up_sem_semantica");
+        return ignored("mouse_up_no_semantics");
     case UiEventType::MouseUpRight:
         mouseDownRight_=false;
-        return ignored("mouse_up_sem_semantica");
+        return ignored("mouse_up_no_semantics");
     default:
-        return ignored("tipo_nao_tratado");
+        return ignored("unhandled_type");
     }
     if(in.kind==InputKind::ClickLeft && !waitState5_) {
-        // Poll síncrono: hover sintético na posição do clique +
-        // confirmação pendente, sem deixar o clique agir na tela
-        // seguinte (ver header). Estado 5: clique direto, uma
-        // seleção só — hover+clique duplicava a letra do nome.
+        // Synchronous poll: synthetic hover at the click position +
+        // pending confirmation, without letting the click act on the next
+        // screen (see header). State 5: direct click, a single
+        // selection only — hover+click duplicated the name letter.
         ScriptedInput hover;
         hover.kind=InputKind::Hover;
         hover.x=gx; hover.y=gy;
@@ -310,12 +310,12 @@ void UiService::observeStep(const VmStep& r) {
     }
     if(r.opcode==0x70 || r.opcode==0x71 ||
        (r.opcode==0x76 && vm_.winctxActive())) {
-        // Produtor parental do port: o callback de janela empurra o
-        // retorno (instrução seguinte) na pilha parental, para um
-        // 0x13 posterior voltar aqui. Honestidade: nenhum pseudo nos
-        // docs mostra o produtor original empurrando em this+0x1070
-        // (só o pop 0x13 e os resets); isto é o modelo do port que
-        // conecta o callback, não semântica provada do engine.
+        // The port's parent producer: the window callback pushes the
+        // return (next instruction) onto the parent stack, so a later
+        // 0x13 can come back here. Honestly: no pseudo in the
+        // docs shows the original producer pushing to this+0x1070
+        // (only the 0x13 pop and the resets); this is the port's model that
+        // connects the callback, not proven engine semantics.
         vm_.pushParentContextReturn(r.nextPc);
         ++parentPushes_;
         log("parent_push return_pc="+std::to_string(r.nextPc)+
@@ -353,19 +353,19 @@ VmStep UiService::runUntilWait(size_t maxSteps) {
     VmStep last;
     if(waitingClickTarget_) {
         last.kind=VmStepKind::UiWait;
-        last.detail="UiService aguardando clique no alvo 0xa6 (estado 4)";
+        last.detail="UiService waiting for a click on target 0xa6 (state 4)";
         return last;
     }
     if(state_==UiState::Paused || state_==UiState::Quit) {
         last.kind=VmStepKind::UiWait;
         last.detail=std::string("UiService ")+uiStateName(state_)+
-                    ": VM não avança";
+                    ": VM does not advance";
         return last;
     }
     if(state_==UiState::DisplayWait) {
         if(stepGate_ && stepGate_(last)) {
             last.kind=VmStepKind::UiWait;
-            last.detail="UiService display_wait: opcode assíncrono pendente";
+            last.detail="UiService display_wait: pending asynchronous opcode";
             return last;
         }
         setState(UiState::Idle,"display_concluded");
@@ -373,10 +373,10 @@ VmStep UiService::runUntilWait(size_t maxSteps) {
     for(size_t i=0;i<maxSteps;++i) {
         last=vm_.step(false);
         observeStep(last);
-        // Alvo de clique estado 4 antes do gate de display: se o
-        // efeito pendente retornasse DisplayWait aqui, o 0xa6 já
-        // executado nunca viraria espera e a VM giraria no loop da
-        // tela (MUSIC ROOM, provado) sem aceitar clique.
+        // State-4 click target before the display gate: if the
+        // pending effect returned DisplayWait here, the already-executed 0xa6
+        // would never become a wait and the VM would spin in the screen
+        // loop (MUSIC ROOM, proven) without accepting clicks.
         if(waitOnClickTargets_ && last.opcode==0xa6 &&
            vm_.clickInteractionMode()==4) {
             resolvePendingConfirm(last);
@@ -388,13 +388,13 @@ VmStep UiService::runUntilWait(size_t maxSteps) {
            last.kind!=VmStepKind::UiWait &&
            last.kind!=VmStepKind::Halted &&
            last.kind!=VmStepKind::Error) {
-            // Poll sincrono sem item (ex.: SD estudando, items=0) e
-            // loop de animacao: hover cai em fallthrough, o passo
-            // seguinte e display (0x8a) e o script volta ao MESMO
-            // poll. Descartar aqui comia o clique para sempre
-            // (trava reportada); manter a confirmacao
-            // ate a proxima espera: mesmo poll entrega, outra tela
-            // descarta em resolvePendingConfirm.
+            // Synchronous poll with no item (e.g.: SD studying, items=0) and an
+            // animation loop: hover falls through, the next
+            // step is display (0x8a) and the script returns to the SAME
+            // poll. Discarding here ate the click forever
+            // (reported hang); keep the confirmation
+            // until the next wait: the same poll delivers it, another screen
+            // discards it in resolvePendingConfirm.
             if(!pendingHoverFallthrough_) resolvePendingConfirm(last);
             setState(UiState::DisplayWait,"display_pending");
             return last;
@@ -410,7 +410,7 @@ VmStep UiService::runUntilWait(size_t maxSteps) {
         }
     }
     last.kind=VmStepKind::UiWait;
-    last.detail="UiService limite de passos sem espera";
+    last.detail="UiService step limit without a wait";
     setState(UiState::WaitingInput,"step_limit");
     return last;
 }

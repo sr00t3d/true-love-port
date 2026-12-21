@@ -1,63 +1,63 @@
-// Áudio desacoplado (Fase I).
+// Decoupled audio (Phase I).
 //
-// A VM emite AudioRequest por opcode de som (0x60-0x67, pseudos
-// 0x40c810..0x40cdf0); este serviço resolve MIDI/WAV via
-// ResourceService, mantém o estado (faixa atual, tocando/parado,
-// volume, slots WAV, SE pendente, efeitos ativos) e produz log
-// determinístico AUDIO ... sem relógio de parede: o tempo é um
-// relógio virtual avançado explicitamente pelo host (advance()).
+// The VM emits AudioRequest per sound opcode (0x60-0x67, pseudos
+// 0x40c810..0x40cdf0); this service resolves MIDI/WAV via
+// ResourceService, keeps the state (current track, playing/stopped,
+// volume, WAV slots, pending SE, active effects) and produces a
+// deterministic AUDIO ... log with no wall clock: time is a
+// virtual clock advanced explicitly by the host (advance()).
 //
-// Backend: o serviço é independente de dispositivo. O backend
-// silencioso/offline agenda e renderiza PCM determinístico para
-// prova (hash/WAV); os adaptadores SDL apresentam o mesmo PCM via
-// SDL2_mixer quando disponível. Timbre MIDI (§29): com libfluidsynth
-// no build e uma soundfont GM do sistema detectada (FluidR3_GM.sf2
-// nos caminhos padrão, --soundfont ou TRUELOVE_SOUNDFONT), a música
-// é renderizada pela soundfont (SMF original via fluid_player, sem
-// dispositivo de áudio); sem soundfont/lib, cai para o sintetizador
-// modelo documentado (seno+harmónico, envelope), que continua sendo
-// o fallback exato. O original tocava pelo sintetizador MCI do
-// Windows de 1995: a GM aproxima o timbre, não o reproduz bit a bit.
-// Semântica de eventos/tempo/loop é a mesma nos backends; o log
-// AUDIO indica backend=soundfont|modelo|fm-opl em cada midi_play.
-// Timbre fm-opl (frente timbre): o original abria o
-// sequenciador MCI (MCI_DEVTYPE_SEQUENCER) sobre um .MID temporário
-// e quem soava era o mapper/driver do Windows do jogador — em
-// 1995, tipicamente FM OPL2/OPL3 da placa ou wavetable/MPU-401.
-// Não há um timbre único a reproduzir; fm-opl é uma aproximação
-// de classe (FM 2 operadores estilo OPL3, parâmetros próprios,
-// nenhum banco de terceiros), não o som exato de um driver.
+// Backend: the service is device-independent. The silent/offline
+// backend schedules and renders deterministic PCM for
+// proof (hash/WAV); the SDL adapters present the same PCM via
+// SDL2_mixer when available. MIDI timbre (§29): with libfluidsynth
+// in the build and a system GM soundfont detected (FluidR3_GM.sf2
+// in the standard paths, --soundfont or TRUELOVE_SOUNDFONT), the music
+// is rendered by the soundfont (original SMF via fluid_player, no
+// audio device); without soundfont/lib, it falls back to the documented
+// model synth (sine+harmonic, envelope), which remains
+// the exact fallback. The original played through the 1995 Windows
+// MCI synth: GM approximates the timbre, it does not reproduce it bit for bit.
+// Event/time/loop semantics are the same across backends; the
+// AUDIO log shows backend=soundfont|modelo|fm-opl on each midi_play.
+// fm-opl timbre (timbre front): the original opened the
+// MCI sequencer (MCI_DEVTYPE_SEQUENCER) on a temporary .MID
+// and what sounded was the player's Windows mapper/driver — in
+// 1995, typically the card's FM OPL2/OPL3 or wavetable/MPU-401.
+// There is no single timbre to reproduce; fm-opl is a class
+// approximation (2-operator FM OPL3-style, own parameters,
+// no third-party bank), not the exact sound of any driver.
 //
-// BGM sem congelar (§30): o host interativo não chama mais o render
-// síncrono da faixa inteira na troca de faixa. startMusicLoopRenderAsync
-// renderiza o loop em thread de fundo (os dois backends), o host
-// continua desenhando/respondendo e apresentando efeitos, e recolhe o
-// PCM pronto com takeMusicLoopPcmIfReady num poll por frame. Troca
-// rápida/stop/quit cancelam por geração (checks por chunk no
-// FluidSynth e por bloco no modelo); resultado obsoleto é descartado,
-// nunca apresentado. O PCM final é byte-idêntico ao de
-// renderMusicLoopPcm síncrono (mesmo código de render), que continua
-// existindo como prova offline determinística (inspetor/testes) e
-// pode esperar um render assíncrono em curso serializar no synth.
+// BGM without freezing (§30): the interactive host no longer calls the
+// synchronous render of the whole track on track change. startMusicLoopRenderAsync
+// renders the loop on a background thread (both backends), the host
+// keeps drawing/responding and presenting effects, and collects the
+// ready PCM with takeMusicLoopPcmIfReady in a per-frame poll. Fast
+// switch/stop/quit cancel by generation (checks per chunk in
+// FluidSynth and per block in the model); a stale result is discarded,
+// never presented. The final PCM is byte-identical to the
+// synchronous renderMusicLoopPcm (same render code), which keeps
+// existing as deterministic offline proof (inspector/tests) and
+// may wait for an in-flight async render to serialize on the synth.
 //
-// BGM em streaming (§62): o primeiro som não espera mais a faixa
-// inteira. startMusicStream renderiza em pedaços (os dois backends)
-// para um buffer crescente; o callback de áudio do host
-// (Mix_HookMusic, ver music_player.hpp) consome com
-// readMusicStream assim que o primeiro pedaço existe. Não há
-// chunks enfileirados no SDL2_mixer: um único callback copia
-// amostras contíguas do buffer, inclusive através do wrap do loop
-// (fim da faixa -> início no mesmo buffer de saída), então não há
-// emenda de chunk para clicar/engasgar. O PCM concatenado do
-// stream é byte-idêntico ao render inteiro (renderMusicLoopPcm):
-// soundfont publica os mesmos chunks de 1024 do fluid_player com a
-// mesma escala de volume; o modelo usa render incremental por
-// bloco com fase/envelope/LCG por nota idênticos ao render inteiro
-// (nunca renderMidiPcm por trecho, que reiniciaria fase/envelope).
-// Underrun (produtor atrasado) emite silêncio sem avançar a
-// posição: nenhuma amostra é pulada ou repetida, e o contador de
-// underrun fica exposto para prova. Troca rápida/stop/quit
-// cancelam por geração como no §30; parcial nunca entra em cache.
+// Streaming BGM (§62): the first sound no longer waits for the whole
+// track. startMusicStream renders in chunks (both backends)
+// into a growing buffer; the host's audio callback
+// (Mix_HookMusic, see music_player.hpp) consumes with
+// readMusicStream as soon as the first chunk exists. There are no
+// queued chunks in SDL2_mixer: a single callback copies
+// contiguous samples from the buffer, including across the loop wrap
+// (end of track -> start in the same output buffer), so there is no
+// chunk seam to click/stutter. The stream's concatenated PCM
+// is byte-identical to the full render (renderMusicLoopPcm):
+// soundfont publishes the same 1024 chunks from fluid_player with the
+// same volume scale; the model uses incremental per-block
+// render with per-note phase/envelope/LCG identical to the full render
+// (never renderMidiPcm per stretch, which would restart phase/envelope).
+// Underrun (late producer) emits silence without advancing the
+// position: no sample is skipped or repeated, and the underrun
+// counter is exposed for proof. Fast switch/stop/quit
+// cancel by generation as in §30; a partial never enters the cache.
 #pragma once
 #include <atomic>
 #include <cstdint>
@@ -71,7 +71,7 @@
 #include "thread_compat.hpp"
 #include "script_vm.hpp"
 
-inline constexpr int kAudioRate = 22050; // taxa dos WAV do corpus
+inline constexpr int kAudioRate = 22050; // rate of the corpus WAVs
 
 struct MidiNote {
     double startSec{};
@@ -80,24 +80,24 @@ struct MidiNote {
     int note{};
     int velocity{};
     int program{};
-    // Estado do canal no note-on (frente timbre): o modelo antigo
-    // ignora estes campos (hash inalterado); o fm-opl usa volume/
-    // expressão/modulação/bend capturados. Automação de CC durante
-    // a nota não é capturada (limite documentado do protótipo).
+    // Channel state at note-on (timbre front): the old model
+    // ignores these fields (hash unchanged); fm-opl uses the captured
+    // volume/expression/modulation/bend. CC automation during
+    // the note is not captured (documented prototype limit).
     int channelVolume{100}; // CC7
     int expression{127};    // CC11
-    int pan{64};            // CC10 (pipeline mono: só ganho leve)
+    int pan{64};            // CC10 (mono pipeline: only slight gain)
     int modulation{0};      // CC1
     double bendSemitones{0.0};
 };
 
-// Escolha de timbre MIDI. Auto = comportamento histórico
-// (soundfont do sistema se houver, senão modelo).
+// MIDI timbre choice. Auto = historical behavior
+// (system soundfont if any, otherwise model).
 enum class MidiTimbre { Auto, Soundfont, Modelo, FmOpl };
 
 struct MidiSong {
     std::string name;
-    std::vector<uint8_t> bytes; // SMF original (render via soundfont)
+    std::vector<uint8_t> bytes; // original SMF (render via soundfont)
     int format{};
     int division{};
     int tracks{};
@@ -107,9 +107,9 @@ struct MidiSong {
     std::vector<MidiNote> notes;
 };
 
-// Parser SMF puro: todos os chunks MTrk (quirk do corpus: header diz
-// 18, há 19), mapa de tempo global (meta 0x51), notas pareadas.
-// nullopt + erro tipado em entrada truncada/corrompida.
+// Pure SMF parser: all MTrk chunks (corpus quirk: header says
+// 18, there are 19), global tempo map (meta 0x51), paired notes.
+// nullopt + typed error on truncated/corrupt input.
 std::optional<MidiSong> parseMidiSong(const std::string& name,
                                       const std::vector<uint8_t>& bytes,
                                       std::string& error);
@@ -119,38 +119,38 @@ struct WavPcm {
     int sampleRate{};
     int channels{};
     int bitsPerSample{};
-    std::vector<int16_t> mono; // mixdown mono na taxa nativa
+    std::vector<int16_t> mono; // mono mixdown at the native rate
     double durationSec() const {
         return sampleRate ? double(mono.size()) / sampleRate : 0;
     }
 };
 
-// Parser RIFF/PCM puro (8/16-bit, mono/estéreo -> mono).
+// Pure RIFF/PCM parser (8/16-bit, mono/stereo -> mono).
 std::optional<WavPcm> parseWavPcm(const std::string& name,
                                   const std::vector<uint8_t>& bytes,
                                   std::string& error);
 
-// Render offline determinístico de um trecho da música (modelo de
-// timbre; ver cabeçalho). volume em escala 0..1000 (0x60 usa 500).
-// Com cancel != nullptr e *cancel ligado, devolve vazio assim que o
-// bloco corrente termina (checks por nota/bloco de frames); sem
-// cancelamento o resultado é exatamente o de antes.
+// Deterministic offline render of a stretch of the music (timbre
+// model; see header). volume on a 0..1000 scale (0x60 uses 500).
+// With cancel != nullptr and *cancel set, returns empty as soon as the
+// current block ends (checks per note/frame block); without
+// cancellation the result is exactly as before.
 std::vector<int16_t> renderMidiPcm(
     const MidiSong& song, double startSec, double seconds, int volume,
     const std::atomic<bool>* cancel = nullptr,
     MidiTimbre timbre = MidiTimbre::Modelo);
 
 uint64_t pcmHash(const std::vector<int16_t>& pcm);
-// WAV mono 16-bit em kAudioRate (prova offline; sem dispositivo).
+// Mono 16-bit WAV at kAudioRate (offline proof; no device).
 bool writePcmWav(const std::string& path,
                  const std::vector<int16_t>& pcm);
 
-// Soundfont GM do sistema (§29): caminhos padrão conhecidos
+// System GM soundfont (§29): known standard paths
 // (Arch/CachyOS/Fedora /usr/share/soundfonts, Debian/Ubuntu
-// /usr/share/sounds/sf2, alternativas default-GM e pasta do
-// usuário). Devolve o primeiro arquivo existente, ou nullopt.
-// A soundfont nunca acompanha o pacote: é dependência opcional do
-// sistema (Arch: pacman -S soundfont-fluid; Debian/Ubuntu:
+///usr/share/sounds/sf2, default-GM alternatives and the user's
+// folder). Returns the first existing file, or nullopt.
+// The soundfont never ships with the package: it is an optional system
+// dependency (Arch: pacman -S soundfont-fluid; Debian/Ubuntu:
 // apt install fluid-soundfont-gm).
 std::optional<std::string> detectSoundfontPath();
 bool fluidsynthCompiledIn();
@@ -167,35 +167,35 @@ public:
     AudioService(const AudioService&) = delete;
     AudioService& operator=(const AudioService&) = delete;
 
-    // Escolha explícita de soundfont (--soundfont): caminho de um
-    // .sf2, ou "none" para desligar e forçar o modelo. Sem chamada,
-    // vale TRUELOVE_SOUNDFONT e, na ausência dele, a detecção
-    // automática. Caminho inexistente/inválido cai para o modelo
-    // (nunca é erro fatal). Chamar antes do primeiro uso.
+    // Explicit soundfont choice (--soundfont): path to an
+    // .sf2, or "none" to disable and force the model. Without a call,
+    // TRUELOVE_SOUNDFONT applies and, in its absence, automatic
+    // detection. A nonexistent/invalid path falls back to the model
+    // (never a fatal error). Call before first use.
     void setSoundfontOverride(const std::string& path);
-    // --timbre auto|soundfont|modelo|fm-opl. fm-opl/modelo forçam
-    // o render por notas (sem soundfont); soundfont/auto mantêm a
-    // detecção com fallback para o modelo. Devolve false em nome
-    // desconhecido (sem mudar o estado).
+    //--timbre auto|soundfont|modelo|fm-opl. fm-opl/modelo force
+    // the per-note render (no soundfont); soundfont/auto keep
+    // detection with fallback to the model. Returns false on an unknown
+    // name (without changing state).
     bool setTimbre(const std::string& name);
     MidiTimbre timbre() const { return timbre_; }
-    // "soundfont" quando a GM está carregada e renderizando;
-    // "modelo" caso contrário. Força a tentativa de carga (uma vez).
+    // "soundfont" when GM is loaded and rendering;
+    // "modelo" otherwise. Forces the load attempt (once).
     std::string backendName() const;
-    // Estado determinístico para log de arranque, ex.:
+    // Deterministic state for the startup log, e.g.:
     // soundfont=/usr/share/soundfonts/FluidR3_GM.sf2,
-    // modelo=desabilitada, modelo=sem-soundfont,
-    // modelo=arquivo-ausente:/inexistente,
-    // modelo=sem-libfluidsynth, modelo=falha-ao-carregar:<path>.
+    // modelo=disabled, modelo=no-soundfont,
+    // modelo=file-missing:/nonexistent,
+    // modelo=no-libfluidsynth, modelo=failed-to-load:<path>.
     std::string soundfontStatus() const;
 
-    // Consome um passo da VM; devolve linhas AUDIO ... (vazio se o
-    // passo não é de áudio). Nunca bloqueia nem toca dispositivo.
+    // Consumes one VM step; returns AUDIO ... lines (empty if the
+    // step is not audio). Never blocks nor touches a device.
     std::vector<std::string> observeStep(const VmStep& step);
 
-    // Relógio virtual: avança música/efeitos, gera loop de música
-    // (modelo: BGM repete, como MCI com repeat — FUN_00406fc0 sem
-    // pseudo) e fim de efeito, com log determinístico.
+    // Virtual clock: advances music/effects, generates music loop
+    // (model: BGM repeats, like MCI with repeat — FUN_00406fc0 with no
+    // pseudo) and effect end, with a deterministic log.
     std::vector<std::string> advance(double seconds);
 
     bool musicPlaying() const { return musicPlaying_; }
@@ -205,40 +205,40 @@ public:
     const Stats& stats() const { return stats_; }
     double nowSec() const { return nowSec_; }
 
-    // Mix offline determinístico a partir do estado atual: música
-    // (se tocando, na posição virtual) + efeitos ativos.
+    // Deterministic offline mix from the current state: music
+    // (if playing, at the virtual position) + active effects.
     std::vector<int16_t> renderMix(double seconds) const;
     bool writeMixWav(const std::string& path, double seconds) const;
 
-    // Fase J: áudio contínuo no app. Duração da faixa atual (0 sem
-    // faixa) e PCM da faixa inteira desde o início, para o backend
-    // tocar em loop sem o limite de 15 s de mix por pedido da Fase I.
+    // Phase J: continuous audio in the app. Current track duration (0 with no
+    // track) and PCM of the whole track from the start, for the backend
+    // to loop without Phase I's 15 s per-request mix limit.
     double musicDurationSec() const {
         return song_ ? song_->durationSec : 0.0;
     }
     std::vector<int16_t> renderMusicLoopPcm() const;
-    // BGM assíncrono (§30), para o host interativo: inicia o render
-    // do loop da faixa atual em thread de fundo e devolve já (sem
-    // faixa, não faz nada). Um render anterior em curso é cancelado
-    // e aguardado só até o próximo check de chunk (ms). O host faz
-    // poll por frame com takeMusicLoopPcmIfReady: nullopt enquanto
-    // renderiza (ou se o resultado ficou obsoleto — troca de faixa,
-    // stop ou cancelamento — e foi descartado); PCM pronto, idêntico
-    // ao síncrono, quando termina. musicLoopRenderPending distingue
-    // "ainda renderizando" de "descartado/sem pedido".
-    // cancelMusicLoopRender é chamado também por MidiLoad/MidiStop
-    // em observeStep e pelo destrutor (quit durante o render não
-    // trava nem deixa thread tocando estado destruído).
+    // Async BGM (§30), for the interactive host: starts rendering
+    // the current track's loop on a background thread and returns at once (with no
+    // track, does nothing). A previous in-flight render is cancelled
+    // and awaited only until the next chunk check (ms). The host
+    // polls per frame with takeMusicLoopPcmIfReady: nullopt while
+    // rendering (or if the result went stale — track switch,
+    // stop or cancellation — and was discarded); ready PCM, identical
+    // to the synchronous one, when it finishes. musicLoopRenderPending distinguishes
+    // "still rendering" from "discarded/no request".
+    // cancelMusicLoopRender is also called by MidiLoad/MidiStop
+    // in observeStep and by the destructor (quit during the render does not
+    // lock up nor leave a thread touching destroyed state).
     void startMusicLoopRenderAsync();
     bool musicLoopRenderPending() const;
     std::optional<std::vector<int16_t>> takeMusicLoopPcmIfReady();
     void cancelMusicLoopRender();
-    // BGM em streaming (§62), caminho do host interativo: inicia o
-    // render em pedaços da faixa atual em thread de fundo e devolve
-    // já; o primeiro pedaço fica disponível em ms (meta <300 ms,
-    // medido em tools/test_bgm_stream.py). Cache de sessão (soundfont
-    // ou modelo no mesmo volume) publica o primeiro pedaço sem
-    // re-renderizar. Um stream/render anterior é cancelado antes.
+    // Streaming BGM (§62), interactive host path: starts the
+    // chunked render of the current track on a background thread and returns
+    // at once; the first chunk is available in ms (<300 ms target,
+    // measured in tools/test_bgm_stream.py). Session cache (soundfont
+    // or model at the same volume) publishes the first chunk without
+    // re-rendering. A previous stream/render is cancelled first.
     void startMusicStream();
     void cancelMusicStream();
     bool musicStreamActive() const;
@@ -247,47 +247,47 @@ public:
     bool musicStreamComplete() const;
     uint64_t musicStreamUnderrunFrames() const;
     uint64_t musicStreamLoops() const;
-    // Consome até `frames` amostras do stream para dst (callback de
-    // áudio do host; também a prova headless do inspetor). Aplica
-    // `gain` por amostra (ganho dinâmico equivalente ao volume do
-    // canal antigo: volume/1000 * volume do usuário; gain==1 copia
-    // o PCM exato). Loop: ao completar a faixa, volta ao início no
-    // mesmo dst. Underrun/stop/sem stream preenche o resto com
-    // silêncio sem avançar a posição. Devolve amostras de música
-    // escritas. Sem alocação; o estado é mantido vivo por
-    // shared_ptr atômico durante a leitura, então troca/stop
-    // concorrentes não invalidam o buffer.
+    // Consumes up to `frames` samples from the stream into dst (host
+    // audio callback; also the inspector's headless proof). Applies
+    // `gain` per sample (dynamic gain equivalent to the old channel
+    // volume: volume/1000 * user volume; gain==1 copies
+    // the exact PCM). Loop: on completing the track, returns to the start in the
+    // same dst. Underrun/stop/no stream fills the rest with
+    // silence without advancing the position. Returns music samples
+    // written. No allocation; the state is kept alive by an
+    // atomic shared_ptr during the read, so concurrent switch/stop
+    // do not invalidate the buffer.
     size_t readMusicStream(int16_t* dst, size_t frames, double gain);
-    // Trecho [0, seconds) de uma faixa pelo nome (prova offline do
-    // inspetor --midi-render), no backend vigente e volume atual.
-    // nullopt + erro tipado se a faixa não resolver.
+    // Stretch [0, seconds) of a track by name (inspector offline proof
+    //--midi-render), on the current backend and volume.
+    // nullopt + typed error if the track does not resolve.
     std::optional<std::vector<int16_t>> renderTrackPcm(
         const std::string& name, double seconds, std::string& error);
-    // PCM do efeito ativo (reamostrado para kAudioRate) e seu loop;
-    // vazio sem efeito. O backend toca no canal de efeitos, sobre a
-    // música, sem bloquear a VM.
+    // Active effect PCM (resampled to kAudioRate) and its loop;
+    // empty with no effect. The backend plays it on the effects channel, over the
+    // music, without blocking the VM.
     std::vector<int16_t> activeEffectPcm(bool& loop) const;
 
 private:
-    struct SoundfontState; // synth/settings do FluidSynth (opaco)
-    bool ensureSoundfont() const; // tenta carregar uma vez (sfMutex_)
-    // Música em [startSec, startSec+seconds) com loop, backend
-    // vigente, volume atual. Base de renderMix/renderMusicLoopPcm.
+    struct SoundfontState; // FluidSynth synth/settings (opaque)
+    bool ensureSoundfont() const; // tries to load once (sfMutex_)
+    // Music in [startSec, startSec+seconds) with loop, current
+    // backend, current volume. Basis of renderMix/renderMusicLoopPcm.
     std::vector<int16_t> renderMusicRange(double startSec,
                                           double seconds) const;
-    // Idem para uma faixa/volume explícitos (snapshot do worker
-    // assíncrono: song_/volume_ podem mudar durante o render).
-    // Vazio se cancelado no meio.
+    // Same for an explicit track/volume (async worker snapshot:
+    // song_/volume_ may change during the render).
+    // Empty if cancelled midway.
     std::vector<int16_t> renderMusicRangeFor(
         const std::shared_ptr<const MidiSong>& song, int volume,
         double startSec, double seconds,
         const std::atomic<bool>* cancel) const;
-    // Faixa inteira via soundfont no volume de referência (500),
-    // cópia do cache de até 4 faixas; nullopt se o backend não é
-    // soundfont, se o render falhou (cai para o modelo) ou se foi
-    // cancelado (cancelled=true; parcial nunca entra no cache).
-    // Serializa no synth com sfRenderMutex_: um render FluidSynth
-    // de cada vez, síncrono ou assíncrono.
+    // Whole track via soundfont at the reference volume (500),
+    // copy from the cache of up to 4 tracks; nullopt if the backend is not
+    // soundfont, if the render failed (falls back to the model) or if it was
+    // cancelled (cancelled=true; a partial never enters the cache).
+    // Serializes on the synth with sfRenderMutex_: one FluidSynth
+    // render at a time, synchronous or async.
     std::optional<std::vector<int16_t>> soundfontLoopPcmFor(
         const std::shared_ptr<const MidiSong>& song,
         const std::atomic<bool>* cancel, bool& cancelled) const;
@@ -296,15 +296,15 @@ private:
         std::string name;
         int volume{500};
         size_t totalFrames{};
-        // Buffer crescente: alocado inteiro (sem zero-init) antes do
-        // worker; só amostras < available foram escritas e podem
-        // ser lidas (available publicado com release pelo worker).
+        // Growing buffer: allocated whole (no zero-init) before the
+        // worker; only samples < available were written and may
+        // be read (available published with release by the worker).
         std::unique_ptr<int16_t[]> pcm;
         std::atomic<size_t> available{0};
-        std::atomic<size_t> pos{0}; // só o consumidor avança
+        std::atomic<size_t> pos{0}; // only the consumer advances
         std::atomic<bool> complete{false};
         std::atomic<bool> cancelled{false};
-        std::atomic<bool> cancel{false}; // pedido ao worker
+        std::atomic<bool> cancel{false}; // request to the worker
         std::atomic<uint64_t> underrunFrames{0};
         std::atomic<uint64_t> loops{0};
     };
@@ -315,12 +315,12 @@ private:
         std::string name;
         std::atomic<bool> cancel{false};
         std::atomic<bool> done{false};
-        std::vector<int16_t> pcm; // válido quando done && !cancel
+        std::vector<int16_t> pcm; // valid when done && !cancel
     };
     struct ActiveEffect {
         std::string name;
         std::shared_ptr<const WavPcm> pcm;
-        double startSec{};   // no relógio virtual
+        double startSec{};   // on the virtual clock
         int loopByte{};
     };
     std::shared_ptr<const MidiSong> loadSong(const std::string& name,
@@ -338,7 +338,7 @@ private:
     std::string musicName_;
     std::shared_ptr<const MidiSong> song_;
     bool musicPlaying_{false};
-    double musicStartSec_{}; // relógio virtual no play
+    double musicStartSec_{}; // virtual clock at play
     std::map<int, std::shared_ptr<const WavPcm>> wavSlots_;
     std::map<int, std::string> wavSlotNames_;
     std::string pendingSe_;
@@ -346,36 +346,36 @@ private:
     std::vector<ActiveEffect> activeEffects_;
     std::map<std::string, std::shared_ptr<const MidiSong>> songCache_;
     std::map<std::string, std::shared_ptr<const WavPcm>> pcmCache_;
-    // Soundfont: candidato resolvido no arranque (override > env >
-    // detecção), carga preguiçosa na primeira música/render.
-    std::string soundfontPath_;      // vazio = nenhum candidato
-    bool soundfontDisabled_{false};  // "none" explícito
+    // Soundfont: candidate resolved at startup (override > env >
+    // detection), lazy load on first music/render.
+    std::string soundfontPath_;      // empty = no candidate
+    bool soundfontDisabled_{false};  // explicit "none"
     mutable bool soundfontTried_{false};
     mutable bool soundfontOk_{false};
-    mutable std::string soundfontFail_; // motivo do fallback
+    mutable std::string soundfontFail_; // fallback reason
     mutable std::unique_ptr<SoundfontState> soundfont_;
-    // Cache de faixas renderizadas via soundfont (máx. 4, ~18 MB
-    // por faixa de 7 min): replay/troca de volta não re-renderiza.
+    // Cache of tracks rendered via soundfont (max 4, ~18 MB
+    // per 7 min track): replay/switching back does not re-render.
     mutable std::map<std::string, std::vector<int16_t>> sfCache_;
     mutable std::vector<std::string> sfCacheOrder_;
-    // Concorrência (§30): sfMutex_ protege candidato/flags/synth/
-    // cache (locks curtos, exceto a carga única da .sf2);
-    // sfRenderMutex_ serializa renders FluidSynth inteiros sem
-    // bloquear backendName/status nem o modelo. O worker assíncrono
-    // só toca snapshot (song/volume), estes mutexes e o AsyncRender
-    // compartilhado; o destrutor cancela e faz join antes de
-    // qualquer membro morrer.
+    // Concurrency (§30): sfMutex_ protects candidate/flags/synth/
+    // cache (short locks, except the one-time .sf2 load);
+    // sfRenderMutex_ serializes whole FluidSynth renders without
+    // blocking backendName/status or the model. The async worker
+    // only touches a snapshot (song/volume), these mutexes and the shared
+    // AsyncRender; the destructor cancels and joins before
+    // any member dies.
     mutable tl::mutex sfMutex_;
     mutable tl::mutex sfRenderMutex_;
     std::shared_ptr<AsyncRender> async_;
     tl::thread asyncThread_;
     uint64_t asyncGeneration_{};
-    // Streaming (§62): stream_ é lido pelo callback de áudio via
-    // atomic_load (shared_ptr atômico C++17) e trocado pelo host;
-    // streamThread_ é o worker produtor. Cache do modelo por
-    // (faixa, volume): o PCM do modelo já nasce no volume do
-    // pedido, então replay no mesmo volume é imediato sem mudar
-    // um byte; volume diferente re-renderiza em streaming.
+    // Streaming (§62): stream_ is read by the audio callback via
+    // atomic_load (C++17 atomic shared_ptr) and swapped by the host;
+    // streamThread_ is the producer worker. Model cache by
+    // (track, volume): the model's PCM is born at the requested
+    // volume, so replay at the same volume is immediate without changing
+    // a byte; a different volume re-renders in streaming.
     std::shared_ptr<MusicStreamState> stream_;
     tl::thread streamThread_;
     uint64_t streamGeneration_{};

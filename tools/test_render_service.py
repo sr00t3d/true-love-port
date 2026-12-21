@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
-"""Verifica a renderização 2D (Fase H).
+"""Check 2D rendering (Phase H).
 
-Casos:
-  a) agenda slot 0 com render: sprites/cópias/texto, captura PNG
-     640x400 não-preta, opções ART/PLEASURE/FASHION desenhadas
-  b) determinismo: mesmo fluxo duas vezes = mesmo hash de framebuffer
-     e PNG byte-idêntico
-  c) cadeia slot 2 com render: personagem com transparência b2=14,
-     FX pass, textos de diálogo, TITLE final, sem falhas de sprite
-  d) asset ausente: MRS inexistente falha tipado no log, sem crash
-  e) adaptador SDL (se existir): dummy + --mrs-archive apresenta o
-     framebuffer e grava captura com o mesmo hash do inspetor
+Cases:
+  a) slot 0 agenda with render: sprites/copies/text, non-black
+     640x400 PNG capture, ART/PLEASURE/FASHION options drawn
+  b) determinism: same flow twice = same framebuffer hash
+     and byte-identical PNG
+  c) slot 2 chain with render: character with b2=14 transparency,
+     FX pass, dialogue texts, final TITLE, no sprite failures
+  d) missing asset: nonexistent MRS fails typed in the log, no crash
+  e) SDL adapter (if present): dummy + --mrs-archive presents the
+     framebuffer and writes a capture with the same hash as the inspector
 
-Uso: python3 tools/test_render_service.py
+Usage: python3 tools/test_render_service.py
 """
 import hashlib
 import os
@@ -28,12 +28,12 @@ LAB = os.path.join(ROOT, "..")
 
 GAME_FILES = [os.path.join(LAB, n) for n in ("DATE", "DATG", "MRS", "MIDI", "EFF", "SAVE", "END")]
 def skip_without_game():
-    """Pacote de distribuição não traz arquivos do jogo: casos que os
-    exigem pulam com aviso explícito (nunca contam como passados)."""
+    """The distribution package ships no game files: cases that need
+    them skip with an explicit warning (they never count as passed)."""
     if all(os.path.exists(p) for p in GAME_FILES):
         return False
-    print("SKIP casos com arquivos do jogo (ausentes; forneça-os na "
-          "pasta pai ou rode no lab)")
+    print("SKIP cases with game files (missing; provide them in the "
+          "parent folder or run in the lab)")
     return True
 BIN = os.path.join(ROOT, "build", "truelove_dat_inspect")
 SDL_BIN = os.path.join(ROOT, "build", "truelove_ui")
@@ -69,8 +69,8 @@ def run_flow(slot, inputs, mrs=MRS, capture=True):
 
 
 def run_name_flow(inputs):
-    """Boot MAIN -> TITLE -> START -> tela de nome, cliques em
-    coordenadas de jogo; captura final é a tela de nome."""
+    """Boot MAIN -> TITLE -> START -> name screen, clicks in
+    game coordinates; the final capture is the name screen."""
     td = tempfile.mkdtemp()
     save = os.path.join(td, "SAVE_run")
     end = os.path.join(td, "END_run")
@@ -95,7 +95,7 @@ def run_name_flow(inputs):
 
 
 def png_pixels(data):
-    """Decodifica o PNG RGB do port (filtro none, zlib) -> (w,h,bytes)."""
+    """Decode the port's RGB PNG (none filter, zlib) -> (w,h,bytes)."""
     import zlib
     w, h = struct.unpack(">II", data[16:24])
     idat = b""
@@ -132,7 +132,7 @@ def png_size(data):
 
 
 def ink_bbox(data, box, rgb=(255, 255, 255)):
-    """BBox da tinta rgb na caixa -> (largura, altura, pixels, gaps)."""
+    """BBox of the rgb ink in the box -> (width, height, pixels, gaps)."""
     w, h, px = png_pixels(data)
     x0, y0, x1, y1 = box
     pts = [(x, y) for y in range(y0, y1) for x in range(x0, x1)
@@ -161,7 +161,7 @@ def main():
     rc, out, caps, td = run_flow(0, AGENDA_INPUTS)
     final = [v for k, v in caps.items() if "final" in k]
     results.append(check(
-        "a) agenda renderiza cena+opções+texto",
+        "a) agenda renders scene+options+text",
         rc == 3 and "RENDER sprite name=MG012" in out
         and "RENDER sprite name=WINDOW" in out
         and "text=ART_LEARNING" in out and "text=PLEASURE" in out
@@ -175,13 +175,13 @@ def main():
         if line.startswith("RENDER_SUMMARY"):
             agenda_hash = line.rsplit("hash=", 1)[-1]
 
-    # b) determinismo
+    # b) determinism
     rc2, out2, caps2, td2 = run_flow(0, AGENDA_INPUTS)
     same_png = caps.keys() == caps2.keys() and all(
         hashlib.sha256(caps[k]).hexdigest()
         == hashlib.sha256(caps2[k]).hexdigest() for k in caps)
     results.append(check(
-        "b) determinismo de frame (hash+PNG idênticos)",
+        "b) frame determinism (identical hash+PNG)",
         rc2 == 3 and same_png and agenda_hash
         and f"hash={agenda_hash}" in out2, out2))
 
@@ -190,17 +190,17 @@ def main():
         slot2_inputs = f.read()
     rc, out, caps, td = run_flow(2, slot2_inputs)
     results.append(check(
-        "c) slot2 renderiza personagem/diálogo/TITLE sem falha",
+        "c) slot2 renders character/dialogue/TITLE without failure",
         rc == 3 and "RENDER sprite name=DG010M" in out
         and "b2=14" in out and "RENDER fx_load name=DG010AA" in out
         and "fx_passes=6" in out and "sprite_failures=0" in out
         and "member=TITLE" in out and len(caps) >= 10, out))
 
-    # d) asset ausente
+    # d) missing asset
     rc, out, caps, td = run_flow(0, AGENDA_INPUTS,
                                  mrs=os.path.join(td, "MRS_inexistente"))
     results.append(check(
-        "d) MRS ausente falha tipado sem crash",
+        "d) missing MRS fails typed, no crash",
         rc == 3 and "sprite_fail" in out and "RENDER_SUMMARY" in out, out))
 
     # e) SDL dummy
@@ -212,7 +212,7 @@ def main():
             shutil.copyfile(os.path.join(LAB, "END"), end)
             ev = os.path.join(td, "events.txt")
             with open(ev, "w") as f:
-                # janela 1280x800 escala 2: menu_item0 (272,112)->(544,224)
+                # 1280x800 window scale 2: menu_item0 (272,112)->(544,224)
                 f.write("window 1280 800\nclick 544 224\nmove 256 192\n"
                         "click 256 192\nquit\n")
             env = dict(os.environ, SDL_VIDEODRIVER="dummy",
@@ -226,17 +226,17 @@ def main():
                 capture_output=True, text=True, timeout=180, env=env)
             out = p.stdout + p.stderr
             results.append(check(
-                "e) adaptador SDL dummy apresenta framebuffer+captura",
+                "e) SDL dummy adapter presents framebuffer+capture",
                 p.returncode == 0 and "RENDER_SUMMARY" in out
                 and "RENDER_CAPTURE" in out and "ok=1" in out, out))
     else:
-        print("SKIP e) truelove_ui ausente (sem SDL2)")
+        print("SKIP e) truelove_ui missing (no SDL2)")
 
-    # f) regressão (tela de nome): apagar com
-    # GO BACK é rect cor=5; sem paleta global a rampa falsa pintava
-    # verde-amarelado (185,199,9) sobre o campo. Com a paleta do
-    # NAME3, cor=5 é o fundo pêssego (255,204,187) e o frame volta
-    # byte-idêntico ao da tela de nome vazia.
+    # f) regression (name screen): erasing with GO BACK is a
+    # color=5 rect; without a global palette the fake ramp painted
+    # greenish-yellow (185,199,9) over the field. With the NAME3
+    # palette, color=5 is the peach background (255,204,187) and the
+    # frame is byte-identical again to the empty name screen.
     field = (224, 80, 320, 112)
     rc, out, caps = run_name_flow(
         "click 367,119 P\nclick 191,119 E\nclick 399,119 R\n"
@@ -245,47 +245,47 @@ def main():
     final = [v for k, v in caps.items() if "final" in k]
     empty = [v for k, v in caps.items() if k.startswith("cap_005")]
     results.append(check(
-        "f) apagar nome limpa sem fundo verde (paleta global)",
+        "f) erasing the name clears with no green background (global palette)",
         rc == 3 and final and empty
         and count_color(final[0], (185, 199, 9), field) == 0
         and count_color(final[0], (255, 204, 187), field) > 3000
         and hashlib.sha256(final[0]).hexdigest()
         == hashlib.sha256(empty[0]).hexdigest(), out))
 
-    # g) 'i' minúsculo desenha pixels (amostragem antiga pulava o
-    # traço único: hash do frame não mudava ao escolher 'i').
+    # g) lowercase 'i' draws pixels (old sampling skipped the
+    # single stroke: the frame hash did not change when picking 'i').
     rc, out, caps = run_name_flow("click 255,167 i\n")
     final = [v for k, v in caps.items() if "final" in k]
     results.append(check(
-        "g) 'i' minúsculo aparece no campo do nome",
+        "g) lowercase 'i' appears in the name field",
         rc == 3 and "text=i" in out and final
         and count_color(final[0], (255, 255, 255), field) >= 5, out))
 
 
-    # h) regressão (fonte do diálogo): escala
-    # horizontal 13/20 sobre Liberation Sans espremia os glifos e
-    # fundia letras ("Intellectual" com 41 px de tinta, ilegível).
-    # Fonte condensada de métricas naturais, sem sobreposição,
-    # dentro da caixa. Variante D SemiBold 19 em teste:
-    # diálogo reflui (25 palavras/página),
-    # textos fixos cabem (prompt e "Intellectual" maiores que
-    # na B, sem estourar a região das opções).
+    # h) regression (dialogue font): 13/20 horizontal scale over
+    # Liberation Sans squeezed the glyphs and merged letters
+    # ("Intellectual" with 41 px of ink, unreadable).
+    # Condensed font with natural metrics, no overlap, inside the
+    # box. Variant D SemiBold 19 under test: dialogue reflows
+    # (25 words/page), fixed texts fit (prompt and "Intellectual"
+    # larger than in B, without overflowing the options region).
     rc, out, caps = run_name_flow(
         "click 367,119 P\nclick 415,247 finish\n")
     final = [v for k, v in caps.items() if "final" in k]
     prompt = ink_bbox(final[0], (16, 328, 330, 344)) if final else (0,)*4
     intel = ink_bbox(final[0], (336, 344, 512, 358)) if final else (0,)*4
     results.append(check(
-        "h) fonte do diálogo legível (largura natural, sem fundir)",
+        "h) readable dialogue font (natural width, no merging)",
         rc == 3 and "Choose_the_main_character" in out and final
         and prompt[0] >= 230 and intel[0] >= 70 and intel[2] >= 250 and intel[3] >= 8
         and intel[0] < 512 - 336, out))
 
-    # i) regressão (nome no diálogo): o corpo é
-    # FF "my name is " 00, 0x0c VAR[141..148], FF ". I am..." 00.
-    # O 0x00 encerra só o segmento de texto e volta à mini-ISA;
-    # parar nele apagava o nome e o resto da frase. Nome misto,
-    # maiúsculo, curto e vazio (padrão do script) na abertura.
+    # i) regression (name in dialogue): the body is
+    # FF "my name is " 00, 0x0c VAR[141..148], FF ". I am...".
+    # 0x00 ends only the text segment and returns to the mini-ISA;
+    # stopping there erased the name and the rest of the sentence.
+    # Mixed-case, uppercase, short and empty (script default) names
+    # in the opening.
     def name_opening(letters):
         clicks = "".join("click %d,%d letra\n" % xy for xy in letters)
         return run_name_flow(clicks + "click 415,247 finish\n"
@@ -297,26 +297,26 @@ def main():
     ink = max((ink_bbox(c, (16, 350, 512, 380)) for c in caps.values()),
               key=lambda b: b[2], default=(0, 0, 0, 0))
     results.append(check(
-        "i) abertura interpola o nome digitado (Percio)",
+        "i) opening interpolates the typed name (Percio)",
         rc == 3 and "text=my_name_is_Percio._I_am_an_ordinary" in out
         and ink[0] >= 400 and ink[2] >= 500, out))
     rc, out, caps = name_opening(upper)
     results.append(check(
-        "i2) abertura interpola o nome maiúsculo (PERCIO)",
+        "i2) opening interpolates the uppercase name (PERCIO)",
         rc == 3 and "text=my_name_is_PERCIO._I_am_an_ordinary" in out, out))
     rc, out, caps = name_opening([(367, 119)])
     results.append(check(
-        "i3) nome curto não quebra a interpolação",
+        "i3) short name does not break interpolation",
         rc == 3 and "text=my_name_is_P._I_am_an_ordinary" in out, out))
     rc, out, caps = name_opening([])
     results.append(check(
-        "i4) nome vazio usa o padrão do script",
+        "i4) empty name uses the script default",
         rc == 3 and "text=my_name_is_Daisuke._I_am_an_ordinary" in out, out))
 
-    # j) regressao (vao do O): celula fixa de 8 px
-    # por letra com fonte D; I (avanco 5, tinta 2 px) encostado
-    # a esquerda abria vao de 6 px antes do O. Tinta centrada
-    # na celula: maior vao interno de PERCIO <= 3 px.
+    # j) regression (O gap): fixed 8 px cell per letter with
+    # font D; I (advance 5, ink 2 px) flush left opened a 6 px gap
+    # before the O. Ink centered in the cell: largest inner gap in
+    # PERCIO <= 3 px.
     rc, out, caps = run_name_flow(
         "click 367,119 P\nclick 191,119 E\nclick 399,119 R\n"
         "click 159,119 C\nclick 255,119 I\nclick 351,119 O\n")
@@ -329,19 +329,19 @@ def main():
                        == (255, 255, 255)})
     gaps = [b - a - 1 for a, b in zip(cols, cols[1:])]
     results.append(check(
-        "j) PERCIO sem vao antes do O (tinta centrada na celula)",
+        "j) PERCIO with no gap before the O (ink centered in the cell)",
         rc == 3 and cols and max(gaps) <= 3
-        and "xy=272,86 speaker=-1 protagonista=0 text=O" in out, out))
+        and "xy=272,86 speaker=-1 protagonist=0 text=O" in out, out))
 
-    # k) agenda vazada e fiel: o script emite fundo MG, textos
-    # CHOICE_WINDOW e marcadores pretos 16x16 (rect cor=0 em
-    # x=176); nenhum painel/retangulo atras das opcoes. O
-    # 0x71 so registra texto (FUN_0040cf70), sem fundo proprio.
+    # k) leaked, faithful agenda: the script emits the MG background,
+    # CHOICE_WINDOW texts and black 16x16 markers (color=0 rect at
+    # x=176); no panel/rectangle behind the options. 0x71 only
+    # registers text (FUN_0040cf70), with no background of its own.
     rc, out, caps, _td = run_flow(
         0, "click 272,112 menu0\nhover 128,96 agenda\n")
     rects = [ln for ln in out.splitlines() if "RENDER rect" in ln]
     results.append(check(
-        "k) agenda sem painel (fiel) com marcadores do script",
+        "k) agenda with no panel (faithful), with script markers",
         rc == 3 and "text=ART_LEARNING" in out
         and "rect=176,88,16,16" in out
         and "rect=176,112,16,16" in out
@@ -349,11 +349,11 @@ def main():
         and not any("rect=64," in ln or "rect=66," in ln
                     for ln in rects), out))
 
-    # l) placas de fundo em perspectiva: faixa
-    # diagonal CG050 (membro 824) e placas do hotel MG100
-    # (membro 801803) ganham texto PT deformado por homografia
-    # so em pt-br (--pt-br no inspetor); ingles byte-identico
-    # ao fluxo sem a opcao e diferenca confinada as placas.
+    # l) background signs in perspective: the CG050 diagonal
+    # banner (member 824) and the MG100 hotel signs (member 801803)
+    # get homography-warped PT text only in pt-br (--pt-br in the
+    # inspector); English byte-identical to the flow without the
+    # option and the difference confined to the signs.
     def member_flow(member, portuguese):
         td = tempfile.mkdtemp()
         cmd = [BIN, DATE, "--member", member + ".DAT", "--flow", "0",
@@ -384,7 +384,7 @@ def main():
         return None
 
     def diff_box(a, b, boxes):
-        """(diff dentro das caixas, diff fora) entre dois PNG."""
+        """(diff inside the boxes, diff outside) between two PNGs."""
         w, h, pa = png_pixels(a)
         _, _, pb = png_pixels(b)
         inside = outside = 0
@@ -407,14 +407,14 @@ def main():
     inside, outside = (diff_box(cap_en, cap_pt, [(0, 40, 110, 185)])
                        if cap_en and cap_pt else (0, -1))
     results.append(check(
-        "l) faixa CG050 PROMOCAO em perspectiva so pt-br",
+        "l) CG050 PROMOCAO banner in perspective only in pt-br",
         cap_en is not None and cap_pt is not None
         and inside > 300 and outside == 0,
         out_pt))
     out_en, caps_en = member_flow("801803", False)
     out_pt, caps_pt = member_flow("801803", True)
-    # Primeira captura apos MG100 e fade preto; a placa so
-    # aparece nas seguintes: usa a captura de maior diff.
+    # The first capture after MG100 is a black fade; the sign only
+    # appears in the following ones: use the largest-diff capture.
     best = (0, -1)
     names = sorted(set(caps_en) & set(caps_pt))
     for name in names:
@@ -426,7 +426,7 @@ def main():
         if d[0] > best[0]:
             best = d
     results.append(check(
-        "l2) placas MG100 em perspectiva so pt-br, diff confinado",
+        "l2) MG100 signs in perspective only in pt-br, diff confined",
         best[0] > 300 and best[1] == 0, out_pt))
 
     print(f"{sum(results)}/{len(results)} render")

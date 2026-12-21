@@ -1,39 +1,39 @@
 #!/usr/bin/env python3
-"""save_edit.py — parser/editor do arquivo SAVE do True Love (T_LOVE95.EXE).
+"""save_edit.py — parser/editor for the True Love SAVE file (T_LOVE95.EXE).
 
-Layout cravado (docs/save_end_layout.md §1 + TRUE_LOVE_ENG_REA.md §8):
-  SAVE = 9 slots × 1324 B (0x52c). Por slot:
+Pinned-down layout (docs/save_end_layout.md §1 + TRUE_LOVE_ENG_REA.md §8):
+  SAVE = 9 slots × 1324 B (0x52c). Per slot:
     [   0.. 255] SYSVAR1 (bit-array 800 bits)
-    [ 256.. 511] SYSVAR2 (idem)
+    [ 256.. 511] SYSVAR2 (same)
     [ 512.. 767] STAT    (256 B bytewise)
     [ 768..1279] VAR     (u16[256], bytes LE)
     [1280..1295] FLAG    (16 B)
     [1296..1297] u16 LE pcA = this[0x105c] - scriptbuf_base
     [1298..1299] pad (0000)
-    [1300..1307] 8 B nome-A, ROR-2 encoded (byte alvo = ROL2 => ASCII; encode = ROR2)
-    [1308..1309] u16 LE sel  = this[0x1064] (0: reg-A é o corrente, 1: reg-B)
+    [1300..1307] 8 B name-A, ROR-2 encoded (target byte = ROL2 => ASCII; encode = ROR2)
+    [1308..1309] u16 LE sel  = this[0x1064] (0: reg-A is current, 1: reg-B)
     [1310..1311] u16 LE pcB = this[0x1060] - base
     [1312..1313] pad (0000)
-    [1314..1321] 8 B nome-B, ROR-2 encoded
+    [1314..1321] 8 B name-B, ROR-2 encoded
     [1322..1323] u16 LE pcC = this[0x1068] - base
 
-Transform de nome (FUN_00409c00 @0x409c00, §0.2 do save_end_layout.md):
-  disco -> ASCII: b_rol2 = ((b<<2) | (b>>6)) & 0xff     (decode)
-  ASCII -> disco: b_ror2 = ((b>>2) | (b<<6)) & 0xff     (encode)
-  Verificação: 53505293 -> "MAIN"; 539155... -> "MENU"; 94d3d70c4c -> "RO_01".
+Name transform (FUN_00409c00 @0x409c00, §0.2 of save_end_layout.md):
+  disk -> ASCII: b_rol2 = ((b<<2) | (b>>6)) & 0xff     (decode)
+  ASCII -> disk: b_ror2 = ((b>>2) | (b<<6)) & 0xff     (encode)
+  Check: 53505293 -> "MAIN"; 539155... -> "MENU"; 94d3d70c4c -> "RO_01".
 
-Uso:
-  python3 save_edit.py SAVE                 # dump resumido dos 9 slots
+Usage:
+  python3 save_edit.py SAVE                 # summary dump of the 9 slots
   python3 save_edit.py SAVE --verify        # reencode byte-identical (round-trip)
-  python3 save_edit.py SAVE --json          # dump completo em JSON
-  python3 save_edit.py SAVE --set-var 0 45 1234 [--out novo.bin]   # VAR[45]=1234
+  python3 save_edit.py SAVE --json          # full dump as JSON
+  python3 save_edit.py SAVE --set-var 0 45 1234 [--out new.bin]   # VAR[45]=1234
   python3 save_edit.py SAVE --set-stat 0 31 50     # STAT[31]=50
   python3 save_edit.py SAVE --set-sysvar1 0 17 1   # SYSVAR1 bit17=1
-  python3 save_edit.py SAVE --set-name 5 A RO_02   # renomeia reg-A do slot 5
+  python3 save_edit.py SAVE --set-name 5 A RO_02   # renames reg-A of slot 5
   python3 save_edit.py SAVE --set-pc 7 A 0x2be4 [--set-pc 7 C 0x1009]
-  python3 save_edit.py SAVE --set-sel 0 1          # reg corrente = B
+  python3 save_edit.py SAVE --set-sel 0 1          # current reg = B
 
-Gravação: só em --out (arquivo NOVO); o original fica intacto.
+Writing: only to --out (a NEW file); the original stays intact.
 """
 import argparse
 import json
@@ -109,10 +109,10 @@ def dump(d: bytes) -> None:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("save", help="arquivo SAVE (11916 B) — lido read-only")
-    ap.add_argument("--json", action="store_true", help="dump completo em JSON")
-    ap.add_argument("--verify", action="store_true", help="re-encode e compara byte a byte")
-    ap.add_argument("--out", help="grava o resultado em um NOVO arquivo (nunca o original)")
+    ap.add_argument("save", help="SAVE file (11916 B) — read read-only")
+    ap.add_argument("--json", action="store_true", help="full dump as JSON")
+    ap.add_argument("--verify", action="store_true", help="re-encode and compare byte for byte")
+    ap.add_argument("--out", help="write the result to a NEW file (never the original)")
     ap.add_argument("--set-var", nargs=3, metavar=("SLOT", "IDX", "VAL"), action="append")
     ap.add_argument("--set-stat", nargs=3, metavar=("SLOT", "IDX", "VAL"), action="append")
     ap.add_argument("--set-flag", nargs=3, metavar=("SLOT", "IDX", "VAL"), action="append")
@@ -125,7 +125,7 @@ def main() -> int:
 
     d = open(args.save, "rb").read()
     if len(d) != SLOTS * SLOT:
-        sys.exit(f"tamanho inesperado: {len(d)} (esperado {SLOTS * SLOT})")
+        sys.exit(f"unexpected size: {len(d)} (expected {SLOTS * SLOT})")
 
     slots = [parse_slot(d[i * SLOT:(i + 1) * SLOT]) for i in range(SLOTS)]
     data = bytearray(d)
@@ -164,18 +164,18 @@ def main() -> int:
         orig = bytes(d)
         rebuilt = b"".join(components(st) for st in slots)
         ok = rebuilt == orig
-        print(f"verify: {'OK — byte-identical (9/9 slots)' if ok else 'FALHOU'}")
+        print(f"verify: {'OK — byte-identical (9/9 slots)' if ok else 'FAILED'}")
         return 0 if ok else 1
 
     for a in (args.set_sel or []):
         s, v = int(a[0]), int(a[1])
         if not args.out:
-            sys.exit("edições exigem --out (arquivo novo; original intacto)")
+            sys.exit("edits require --out (new file; original intact)")
         apply_slot(s, lambda c, _v=v: bytearray(cfg(c, 1308, _v)))
 
     if args.out:
         open(args.out, "wb").write(bytes(data))
-        print(f"gravado: {args.out} ({len(data)} B)")
+        print(f"written: {args.out} ({len(data)} B)")
 
     if args.json:
         print(json.dumps(slots, ensure_ascii=False))

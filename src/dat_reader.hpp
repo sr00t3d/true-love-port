@@ -11,15 +11,15 @@ struct DatScript {
     std::vector<uint16_t> anchors;
     std::vector<DatRecord> records;
     std::vector<uint8_t> raw;
-    // Buffer lógico: cópia decodificada da região de bytecode, com o mesmo
-    // layout do raw. A decodificação é 1:1 por byte e aplicada in place nos
-    // payloads dos registros (e nos terminadores 0x1A); cabeçalho, magics e
-    // chaves XOR são copiados verbatim. A VM executa a partir daqui, então
-    // membros com registros codificados rodam sem tocar no formato original.
-    // Para membros só com registros plain, logical == raw byte a byte.
+    // Logical buffer: decoded copy of the bytecode region, with the same
+    // layout as raw. Decoding is 1:1 per byte and applied in place to the
+    // record payloads (and the 0x1A terminators); header, magics and
+    // XOR keys are copied verbatim. The VM executes from here, so
+    // members with encoded records run without touching the original format.
+    // For members with plain records only, logical == raw byte for byte.
     std::vector<uint8_t> logical;
-    // Âncoras traduzidas para offsets no buffer lógico, relativas a
-    // logicalBase (mesma convenção das âncoras relativas a bytecodeBase).
+    // Anchors translated to offsets in the logical buffer, relative to
+    // logicalBase (same convention as the anchors relative to bytecodeBase).
     std::vector<uint16_t> logicalAnchors;
     uint16_t logicalBase{};
     std::vector<std::string> labels;
@@ -29,19 +29,19 @@ struct DatScript {
 
 DatScript readDatScript(const std::string& path);
 DatScript readDatScript(const std::string& path, const std::string& memberName);
-// Container DATE/DATG/MRS/MIDI/EFF: u16LE tocBytes + entradas de 16 B
-// [nome 12 B NUL-padded][u32LE start absoluto]. O membro k ocupa
-// [start_k, start_{k+1}); a última entrada é uma sentinela sem nome com
-// start == tamanho do arquivo. (Correção: a leitura antiga
-// tratava o u32 como fim do membro nomeado, deslocando todos os nomes de
-// um membro — NAME_L é a nametable, MAYUMI/MENU/YUMI batem com o texto e
-// SLIDE_2.MRS é 640x400 na leitura start_abs; ver relatorio §18.)
+// DATE/DATG/MRS/MIDI/EFF container: u16LE tocBytes + 16 B entries
+// [name 12 B NUL-padded][u32LE absolute start]. Member k occupies
+// [start_k, start_{k+1}); the last entry is an unnamed sentinel with
+// start == file size. (Correction: the old reading
+// treated the u32 as the end of the named member, shifting every name by
+// one member — NAME_L is the nametable, MAYUMI/MENU/YUMI match the text and
+// SLIDE_2.MRS is 640x400 under the start_abs reading; see relatorio §18.)
 std::vector<DatArchiveMember> listDatArchiveMembers(const std::string& path);
-// Bytes crus de um membro do container, sem parse de script.
+// Raw bytes of a container member, with no script parsing.
 std::vector<uint8_t> readArchiveMemberBytes(const std::string& path,
                                             const std::string& memberName);
-// Archive inteiro em memória + TOC parseada, para quem carrega muitos
-// membros (ResourceService): evita reler o arquivo a cada membro.
+// Whole archive in memory + parsed TOC, for callers loading many
+// members (ResourceService): avoids re-reading the file for each member.
 struct ArchiveData {
     std::vector<uint8_t> bytes;
     std::vector<DatArchiveMember> members;

@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""Robustez (Fase K): fuzzing de truncamento/corrupção.
+"""Robustness (Phase K): truncation/corruption fuzzing.
 
-Alimenta o inspetor com variantes truncadas e mutadas (seed fixa) dos
-containers DATE/DATG/MRS/MIDI/EFF e de SAVE/END. Critério: nenhum
-crash, nenhum sinal, nenhum relatório de sanitizer — erro tipado ou
-saída parcial são aceitáveis, UB não. Rode com o binário ASan/UBSan
-para a cobertura completa:
+Feeds the inspector truncated and mutated variants (fixed seed) of the
+DATE/DATG/MRS/MIDI/EFF containers and of SAVE/END. Criterion: no
+crash, no signal, no sanitizer report — a typed error or partial
+output is acceptable, UB is not. Run with the ASan/UBSan binary
+for full coverage:
 
   cmake -S . -B build-asan -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all" -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
   cmake --build build-asan
   TRUELOVE_INSPECT=build-asan/truelove_dat_inspect python3 tools/test_fuzz_robustness.py
 
-Uso: python3 tools/test_fuzz_robustness.py
+Usage: python3 tools/test_fuzz_robustness.py
 """
 import os
 import random
@@ -25,12 +25,12 @@ LAB = os.path.join(ROOT, "..")
 
 GAME_FILES = [os.path.join(LAB, n) for n in ("DATE", "DATG", "MRS", "MIDI", "EFF", "SAVE", "END")]
 def skip_without_game():
-    """Pacote de distribuição não traz arquivos do jogo: casos que os
-    exigem pulam com aviso explícito (nunca contam como passados)."""
+    """The distribution package ships no game files: cases that need
+    them skip with an explicit warning (they never count as passed)."""
     if all(os.path.exists(p) for p in GAME_FILES):
         return False
-    print("SKIP casos com arquivos do jogo (ausentes; forneça-os na "
-          "pasta pai ou rode no lab)")
+    print("SKIP cases with game files (missing; provide them in the "
+          "parent folder or run in the lab)")
     return True
 BIN = os.environ.get("TRUELOVE_INSPECT",
                      os.path.join(ROOT, "build", "truelove_dat_inspect"))
@@ -47,7 +47,7 @@ ARCHIVES = {
 
 failures = []
 cases = 0
-jobs = []  # (args, label); arquivos de variante são únicos por job
+jobs = []  # (args, label); variant files are unique per job
 
 
 def run(args, label):
@@ -62,7 +62,7 @@ def run_one(job):
         return f"{label}: timeout"
     err = p.stderr.decode("utf-8", "replace")
     if p.returncode < 0:
-        return f"{label}: sinal {-p.returncode}"
+        return f"{label}: signal {-p.returncode}"
     if "sanitizer" in err.lower() or "runtime error:" in err:
         return f"{label}: sanitizer: {err.strip().splitlines()[:2]}"
     return None
@@ -79,7 +79,7 @@ def variants(data, rng):
         for _ in range(rng.randint(1, 24)):
             b[rng.randrange(n)] = rng.randrange(256)
         yield f"mut{i}", bytes(b)
-    # TOC/hostile headers: tamanhos absurdos nos primeiros bytes
+    # TOC/hostile headers: absurd sizes in the first bytes
     for i, head in enumerate([b"\xff\xff", b"\x00\x00", b"\xff\xff\xff\xff",
                               b"\x10\x00" + b"\xff" * 28]):
         yield f"head{i}", head + data[len(head):]
@@ -100,7 +100,7 @@ def main():
                     f.write(blob)
                 run([path, "--list"], f"{name}/{label}/list")
                 run([path] + tail, f"{name}/{label}/use")
-        # SAVE: slots truncados/mutados via --save-slot e via fluxo
+        # SAVE: truncated/mutated slots via --save-slot and via the flow
         with open(os.path.join(LAB, "SAVE"), "rb") as f:
             save = f.read()
         with open(os.path.join(LAB, "END"), "rb") as f:
@@ -127,9 +127,9 @@ def main():
                 if result:
                     failures.append(result)
     cases = len(jobs)
-    print(f"fuzz: {cases} casos, {len(failures)} falhas")
+    print(f"fuzz: {cases} cases, {len(failures)} failures")
     for f in failures[:20]:
-        print("FALHA", f)
+        print("FAIL", f)
     return 1 if failures else 0
 
 

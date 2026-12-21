@@ -13,8 +13,8 @@ mkdir -p "$PKG"
 cat > "$PKG/AppRun" <<'EOF'
 #!/bin/sh
 # TrueLove Linux port — AppRun
-# Acha a pasta do jogo: --game-dir explicito, pasta ao lado do
-# AppImage, ou pasta atual. Sem arquivos, erro legivel.
+# Finds the game folder: explicit --game-dir, the folder next to
+# the AppImage, or the current folder. No files, readable error.
 HERE=$(dirname "$(readlink -f "$0")")
 export LD_LIBRARY_PATH="$HERE/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 BIN="$HERE/usr/bin/truelove"
@@ -33,11 +33,11 @@ fi
 if [ -f "./DATE" ] && [ -f "./MRS" ]; then
   exec "$BIN" "$@"
 fi
-echo "TrueLove: arquivos do jogo nao encontrados." >&2
-echo "Coloque o AppImage na mesma pasta dos arquivos do jogo" >&2
-echo "(DATE, DATG, MRS, MIDI, EFF, SAVE, END), ou rode:" >&2
-echo "  ${APPIMAGE:-$0} --game-dir /caminho/para/o/jogo" >&2
-echo "Nenhum arquivo do jogo vem dentro do AppImage; use a sua copia." >&2
+echo "TrueLove: game files not found." >&2
+echo "Place the AppImage in the same folder as the game files" >&2
+echo "(DATE, DATG, MRS, MIDI, EFF, SAVE, END), or run:" >&2
+echo "  ${APPIMAGE:-$0} --game-dir /path/to/the/game" >&2
+echo "No game file ships inside the AppImage; use your own copy." >&2
 exit 2
 EOF
 chmod +x "$PKG/AppRun"
@@ -51,9 +51,10 @@ Icon=truelove
 Categories=Game;
 Terminal=false
 EOF
-# Icone: extraido estaticamente do T_LOVE95.EXE do usuario
-# (extract_icon.py, sem executar o EXE). E asset do jogo: fica so
-# neste AppImage local, fora do repo GitHub e do tarball de codigo.
+# Icon: statically extracted from the user's T_LOVE95.EXE
+# (extract_icon.py, without running the EXE). It is a game asset:
+# it stays only in this local AppImage, out of the GitHub repo and
+# the code tarball.
 cp /tmp/truelove_extract_icon.py "$PKG/extract_icon.py"
 rm -f "$PKG/make_icon.py"
 
@@ -73,14 +74,14 @@ cp /tmp/truelove.png "$APPDIR/.DirIcon"
 cp /tmp/truelove.png "$APPDIR/usr/share/icons/hicolor/256x256/apps/truelove.png"
 cp github/truelove-linux-port/LICENSE github/truelove-linux-port/NOTICE \
    "$APPDIR/usr/share/doc/truelove/" 2>/dev/null || true
-# Traducao PT-BR propria embutida (secao 59): o seletor acha em ../share/truelove/lang/pt-br-propria
-# relativo ao binario. Nenhum asset do jogo entra junto.
+# Own PT-BR translation embedded (section 59): the selector finds it in ../share/truelove/lang/pt-br-propria
+# relative to the binary. No game asset goes in with it.
 mkdir -p "$APPDIR/usr/share/truelove/lang/pt-br-propria"
 cp lang/pt-br-propria/Datebr \
    "$APPDIR/usr/share/truelove/lang/pt-br-propria/Datebr"
 cp -r github/truelove-linux-port/THIRD_PARTY "$APPDIR/usr/share/doc/truelove/" 2>/dev/null || true
 
-# Bibliotecas: dependencias do port, fora as de sistema/audio do host
+# Libraries: the port's dependencies, minus the host system/audio ones
 EXCLUDE='linux-vdso|ld-linux|libc\.so|libm\.so|libmvec|libdl\.so|libpthread|librt\.so|libgcc_s|libpulse|libasound|libjack|libpipewire|libdbus|libsystemd|libxcb|libXau|libXdmcp|libasyncns|libportaudio|libSDL3'
 ldd linux_port/build/truelove | awk '/=> \// {print $1, $3}' | while read -r soname path; do
   if echo "$soname" | grep -Eq "$EXCLUDE"; then echo "skip $soname"; continue; fi
@@ -89,7 +90,7 @@ ldd linux_port/build/truelove | awk '/=> \// {print $1, $3}' | while read -r son
 done
 ls -l "$APPDIR/usr/lib"
 
-# appimagetool oficial ja baixado em /tmp com hash registrado
+# official appimagetool already downloaded in /tmp with a recorded hash
 TOOL=/tmp/tl_appimage_tool/appimagetool-x86_64.AppImage
 chmod +x "$TOOL"
 cd /tmp/tl_appimage_tool
@@ -101,8 +102,8 @@ ARCH=x86_64 /tmp/tl_appimage_tool/squashfs-root/AppRun "$APPDIR" "$OUT"
 chmod +x "$OUT"
 ls -l "$OUT"
 sha256sum "$OUT" | tee "$OUT.sha256"
-echo "=== manifesto (unsquashfs) ==="
-# offset do squashfs: appimagetool imprime; usa --appimage-offset se houver
+echo "=== manifest (unsquashfs) ==="
+# squashfs offset: appimagetool prints it; use --appimage-offset if present
 OFF=$("./$OUT" --appimage-offset 2>/dev/null || echo "")
 echo "offset=$OFF"
 if [ -n "$OFF" ]; then

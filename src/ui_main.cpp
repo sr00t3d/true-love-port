@@ -1,21 +1,21 @@
-// Adaptador SDL2 da camada de UI + renderização (Fases G/H).
+// SDL2 adapter for the UI + rendering layer (Phases G/H).
 //
-// Janela real + eventos reais de mouse/teclado alimentando o
-// UiService, que entrega à VM pelos mesmos pontos da fila scriptada.
-// O RenderService compõe a cena 640x400 (sprites MRS, janela, texto) e
-// este adaptador apresenta o framebuffer como textura pelo letterbox
-// da Fase G. Sem --mrs-archive, desenha só fundo + retângulos das
-// opções coletadas (modo Fase G).
+// Real window + real mouse/keyboard events feeding the
+// UiService, which delivers to the VM through the same points as the scripted queue.
+// The RenderService composes the 640x400 scene (MRS sprites, window, text) and
+// this adapter presents the framebuffer as a texture through the Phase G
+// letterbox. Without --mrs-archive, it draws only the background + rectangles for the
+// collected options (Phase G mode).
 //
-// Uso:
+// Usage:
 //   truelove_ui DATE --member MENU.DAT [--load-slot N]
 //               [--save-file SAVE] [--save-end END]
-//               [--mrs-archive MRS] [--render-capture PREFIXO]
-//               [--events arquivo] [--max-frames N]
-// Sem --events: interativo (fecha com Esc na espera? não — Esc cancela
-// no poll; fecha no X da janela). Com --events: injeta os eventos do
-// arquivo via SDL_PushEvent (coordenadas de janela) e sai ao esgotar,
-// para teste headless com SDL_VIDEODRIVER=dummy.
+//               [--mrs-archive MRS] [--render-capture PREFIX]
+//               [--events file] [--max-frames N]
+// Without --events: interactive (close with Esc while waiting? no — Esc cancels
+// in the poll; close with the window X). With --events: injects the events from the
+// file via SDL_PushEvent (window coordinates) and exits when exhausted,
+// for headless testing with SDL_VIDEODRIVER=dummy.
 #include "audio_service.hpp"
 #include "music_player.hpp"
 #include "dat_reader.hpp"
@@ -39,7 +39,7 @@
 
 static std::vector<UiEvent> readEvents(const std::string& path, int& w, int& h) {
     std::ifstream f(path);
-    if(!f) throw std::runtime_error("não foi possível abrir --events "+path);
+    if(!f) throw std::runtime_error("could not open --events "+path);
     std::vector<UiEvent> out;
     std::string line;
     while(std::getline(f,line)) {
@@ -62,7 +62,7 @@ static std::vector<UiEvent> readEvents(const std::string& path, int& w, int& h) 
             ev.type=k=="lost"?UiEventType::FocusLost:UiEventType::FocusGained; }
         else if(kind=="quit") ev.type=UiEventType::Quit;
         else if(kind=="tick") { ev.type=UiEventType::Tick; }
-        else throw std::runtime_error("evento desconhecido: "+line);
+        else throw std::runtime_error("unknown event: "+line);
         out.push_back(ev);
     }
     return out;
@@ -108,7 +108,7 @@ static void pushSdlEvent(const UiEvent& ev, SDL_Window* win) {
 
 
 #ifdef HAVE_SDL_MIXER
-// PCM mono 16-bit -> Mix_Chunk via WAV em memória (como app_main).
+// 16-bit mono PCM -> Mix_Chunk via in-memory WAV (as in app_main).
 static Mix_Chunk* chunkFromPcm(const std::vector<int16_t>& pcm) {
     if(pcm.empty()) return nullptr;
     std::vector<uint8_t> wav;
@@ -133,8 +133,8 @@ static Mix_Chunk* chunkFromPcm(const std::vector<int16_t>& pcm) {
 int main(int argc, char** argv) {
     try {
         if(argc<4) {
-            std::cerr<<"uso: truelove_ui ARCHIVE --member NOME.DAT [--load-slot N] "
-                       "[--save-file SAVE] [--save-end END] [--events arquivo] "
+            std::cerr<<"usage: truelove_ui ARCHIVE --member NAME.DAT [--load-slot N] "
+                       "[--save-file SAVE] [--save-end END] [--events file] "
                        "[--max-frames N]\n";
             return 2;
         }
@@ -156,7 +156,7 @@ int main(int argc, char** argv) {
             else if(a=="--soundfont"&&i+1<argc) soundfontPath=argv[++i];
             else if(a=="--timbre"&&i+1<argc) timbreName=argv[++i];
             else if(a=="--max-frames"&&i+1<argc) maxFrames=std::stoul(argv[++i]);
-            else throw std::runtime_error("opção desconhecida: "+a);
+            else throw std::runtime_error("unknown option: "+a);
         }
         DatScript script=readDatScript(archive, member);
         ScriptVM vm(script);
@@ -188,9 +188,9 @@ int main(int argc, char** argv) {
             }
         }
         if(loadSlot>=0) {
-            if(!service) throw std::runtime_error("--load-slot exige --save-file");
+            if(!service) throw std::runtime_error("--load-slot requires --save-file");
             auto loaded=service->loadSlot(uint8_t(loadSlot));
-            if(!loaded) throw std::runtime_error("slot vazio ou inválido");
+            if(!loaded) throw std::runtime_error("empty or invalid slot");
             VmStep r=vm.loadSavedSlot(*loaded,uint8_t(loadSlot));
             std::cout<<r.detail<<"\n";
             if(r.kind==VmStepKind::Error) return 1;
@@ -200,7 +200,7 @@ int main(int argc, char** argv) {
         if(!eventsPath.empty()) scripted=readEvents(eventsPath,winW,winH);
         if(SDL_Init(SDL_INIT_VIDEO|SDL_INIT_AUDIO)!=0)
             throw std::runtime_error(std::string("SDL_Init: ")+SDL_GetError());
-        SDL_Window* win=SDL_CreateWindow("TrueLove Lab — UI+render (Fases G/H)",
+        SDL_Window* win=SDL_CreateWindow("TrueLove Lab — UI+render (Phases G/H)",
             SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, winW, winH,
             SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI);
         if(!win) throw std::runtime_error(std::string("SDL_CreateWindow: ")+SDL_GetError());
@@ -213,8 +213,8 @@ int main(int argc, char** argv) {
         SDL_Texture* frameTex=nullptr;
 #ifdef HAVE_SDL_MIXER
         Mix_Chunk* effectChunk=nullptr;
-        MusicPlayer musicPlayer; // BGM em streaming (§62)
-        bool musicPending=false; // até o primeiro pedaço (§62)
+        MusicPlayer musicPlayer; // Streaming BGM (§62)
+        bool musicPending=false; // until the first chunk (§62)
         uint64_t musicRenderStartMs=0;
         bool mixerOpen=false;
 #endif
@@ -225,23 +225,23 @@ int main(int argc, char** argv) {
             if(!soundfontPath.empty())
                 audio->setSoundfontOverride(soundfontPath);
             if(!timbreName.empty() && !audio->setTimbre(timbreName))
-                throw std::runtime_error("--timbre inválido: "+timbreName);
+                throw std::runtime_error("invalid --timbre: "+timbreName);
             vm.setAudioEnable(true,true);
 #ifdef HAVE_SDL_MIXER
-            // Backend real: SDL2_mixer apresenta o PCM do
-            // AudioService (timbre modelo; ver audio_service.hpp).
-            // Com SDL_AUDIODRIVER=dummy é prova headless sem som.
+            // Real backend: SDL2_mixer presents the AudioService PCM
+            // (model timbre; see audio_service.hpp).
+            // With SDL_AUDIODRIVER=dummy it is a headless proof with no sound.
             mixerOpen=Mix_OpenAudio(kAudioRate,AUDIO_S16SYS,1,1024)==0;
             if(mixerOpen) {
                 Mix_AllocateChannels(2);
                 musicPlayer.attach(&*audio,1.0,false);
             }
-            std::cout<<"áudio ligado: MIDI="<<(midiPath.empty()?"(nenhum)":midiPath)
-                     <<" EFF="<<(effPath.empty()?"(nenhum)":effPath)
+            std::cout<<"audio on: MIDI="<<(midiPath.empty()?"(none)":midiPath)
+                     <<" EFF="<<(effPath.empty()?"(none)":effPath)
                      <<" backend=SDL2_mixer open="<<(mixerOpen?1:0)
                      <<" timbre="<<audio->soundfontStatus()<<"\n";
 #else
-            std::cout<<"áudio ligado: backend=offline (sem SDL2_mixer no build)"
+            std::cout<<"audio on: backend=offline (no SDL2_mixer in the build)"
                      <<" timbre="<<audio->soundfontStatus()<<"\n";
 #endif
         }
@@ -253,7 +253,7 @@ int main(int argc, char** argv) {
                 SDL_TEXTUREACCESS_STREAMING,kGameW,kGameH);
             if(!frameTex)
                 throw std::runtime_error(std::string("SDL_CreateTexture: ")+SDL_GetError());
-            std::cout<<"renderização ligada: MRS="<<(mrsPath.empty()?"(nenhum)":mrsPath)<<"\n";
+            std::cout<<"rendering on: MRS="<<(mrsPath.empty()?"(none)":mrsPath)<<"\n";
         }
         ui.setStepObserver([&](const VmStep& step, const ScriptVM& vmRef){
             if(renderer)
@@ -276,8 +276,8 @@ int main(int argc, char** argv) {
                     } else if(k==AudioKind::MidiPlay ||
                               (k==AudioKind::MidiLoad &&
                                step.audio->playNow)) {
-                        // BGM em streaming (§62): hook toca o
-                        // primeiro pedaço sem esperar a faixa.
+                        // Streaming BGM (§62): the hook plays the
+                        // first chunk without waiting for the track.
                         musicPlayer.stop();
                         audio->startMusicStream();
                         musicPlayer.play(audio->volume()/1000.0);
@@ -313,7 +313,7 @@ int main(int argc, char** argv) {
         while(!done) {
             ++frames;
             if(maxFrames && frames>maxFrames) break;
-            // Injeta o próximo evento do arquivo pela fila real do SDL.
+            // Injects the next file event through the real SDL queue.
             if(scriptedIdx<scripted.size())
                 pushSdlEvent(scripted[scriptedIdx++], win);
             SDL_Event e;
@@ -364,7 +364,7 @@ int main(int argc, char** argv) {
             if(renderer) {
                 for(const auto& line : renderer->tick(int64_t(SDL_GetTicks64())))
                     std::cout<<line<<"\n";
-                // Sacudida 0x3b na janela SDL (secao 63).
+                // 0x3b shake on the SDL window (section 63).
                 window_shake::applyToWindow(shakeState, win,
                                             renderer->shakeOffset());
             }
@@ -391,8 +391,8 @@ int main(int argc, char** argv) {
 #endif
             }
             if(!r.uiTrace.empty()) std::cout<<"UI_TRACE "<<r.uiTrace<<"\n";
-            // Apresentação: framebuffer do RenderService como textura
-            // no retângulo letterbox; sem renderer, fundo + opções.
+            // Presentation: RenderService framebuffer as a texture
+            // in the letterbox rectangle; without a renderer, background + options.
             SDL_SetRenderDrawColor(ren,0,0,0,255);
             SDL_RenderClear(ren);
             if(renderer && frameTex) {

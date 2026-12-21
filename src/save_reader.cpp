@@ -18,8 +18,8 @@ std::string decodeName(const std::vector<uint8_t>& b, size_t p) {
 }
 
 SaveGameSlot parseSaveGameSlot(const std::vector<uint8_t>& bytes, size_t slot) {
-    if(slot>=kSaveSlotCount) throw std::runtime_error("slot SAVE fora do intervalo 0..8");
-    if(bytes.size()<kSaveSlotCount*kSaveSlotSize) throw std::runtime_error("arquivo SAVE truncado (esperados 9 slots de 1324 bytes)");
+    if(slot>=kSaveSlotCount) throw std::runtime_error("SAVE slot outside the range 0..8");
+    if(bytes.size()<kSaveSlotCount*kSaveSlotSize) throw std::runtime_error("truncated SAVE file (expected 9 slots of 1324 bytes)");
     const size_t p=slot*kSaveSlotSize;
     SaveGameSlot out;
     for(size_t i=0;i<256;++i) {
@@ -35,6 +35,6 @@ SaveGameSlot parseSaveGameSlot(const std::vector<uint8_t>& bytes, size_t slot) {
     out.pcB=readLe16(bytes,p+1310);
     out.nameB=decodeName(bytes,p+1314);
     out.pcC=readLe16(bytes,p+1322);
-    if(out.selector>1) throw std::runtime_error("selector de contexto SAVE inválido");
+    if(out.selector>1) throw std::runtime_error("invalid SAVE context selector");
     return out;
 }

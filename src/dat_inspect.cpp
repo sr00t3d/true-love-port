@@ -18,8 +18,8 @@
 #include <memory>
 #include <thread>
 static uint16_t be16(const std::vector<uint8_t>& b, size_t p) { return uint16_t((b[p] << 8) | b[p+1]); }
-// Bytes inspecionados/executados: o buffer lógico quando presente (membros
-// com registros codificados já decodificados), raw caso contrário.
+// Bytes inspected/executed: the logical buffer when present (members
+// with encoded records already decoded), raw otherwise.
 static const std::vector<uint8_t>& codeBytes(const DatScript& s) {
     return s.logical.empty() ? s.raw : s.logical;
 }
@@ -56,17 +56,17 @@ static void dumpEvent(const DatScript& s, size_t event, unsigned depth=0, std::s
     size_t pc = anchorPc(s, event);
     const auto& b = codeBytes(s);
     std::string indent(depth*2, ' ');
-    std::cout << indent << "evento " << event << " @0x" << std::hex << pc << std::dec << ":\n";
+    std::cout << indent << "event " << event << " @0x" << std::hex << pc << std::dec << ":\n";
     size_t n=0;
     for (; n<80 && pc+1<b.size(); ++n) {
         uint8_t op=b[pc], first=b[pc+1];
-        if (op==0xff) { std::cout << indent << "  0x" << std::hex << pc << " FF fim\n" << std::dec; return; }
+        if (op==0xff) { std::cout << indent << "  0x" << std::hex << pc << " FF end\n" << std::dec; return; }
         size_t h=2; uint16_t len=first;
         if (first&0x80) {
-            if(pc+2>=b.size()) { std::cout << indent << "  operando u16 truncado em 0x" << std::hex << pc << std::dec << "\n"; return; }
+            if(pc+2>=b.size()) { std::cout << indent << "  truncated u16 operand at 0x" << std::hex << pc << std::dec << "\n"; return; }
             len=uint16_t(((first<<8)|b[pc+2])&0x7fff); h=3;
         }
-        if (pc+h+len>b.size()) { std::cout << indent << "  instrução truncada em 0x" << std::hex << pc << std::dec << "\n"; return; }
+        if (pc+h+len>b.size()) { std::cout << indent << "  truncated instruction at 0x" << std::hex << pc << std::dec << "\n"; return; }
         auto it=opcodeNames.find(op);
         std::cout << indent << "  0x" << std::hex << pc << " op=" << unsigned(op) << std::dec
                   << " " << (it==opcodeNames.end()?"UNKNOWN":it->second) << " body=" << len;
@@ -84,7 +84,7 @@ static void dumpEvent(const DatScript& s, size_t event, unsigned depth=0, std::s
         }
         pc=next;
     }
-    if (n==80) std::cout << indent << "  limite de 80 instruções atingido; trace parcial\n";
+    if (n==80) std::cout << indent << "  limit of 80 instructions reached; partial trace\n";
 }
 static void dumpCallGraph(const DatScript& s) {
     const auto& b=codeBytes(s);
@@ -106,12 +106,12 @@ static void dumpCallGraph(const DatScript& s) {
             }
             pc+=h+len;
         }
-        if(!found) std::cout << ev << " -> nenhuma chamada encontrada (trace até 160 instruções)\n";
+        if(!found) std::cout << ev << " -> no call found (trace up to 160 instructions)\n";
     }
 }
 static void dumpFinalState(const ScriptVM& vm) {
     const auto& ctx=vm.savedContext();
-    std::cout << "estado final: membro=" << vm.currentMemberName()
+    std::cout << "final state: member=" << vm.currentMemberName()
               << " pc=0x" << std::hex << vm.pc() << std::dec
               << " alt=" << (vm.altActive() ? 1 : 0)
               << " frames=" << vm.contextDepth() << "\n";
@@ -126,24 +126,24 @@ static void dumpFinalState(const ScriptVM& vm) {
     printBank("sysvar1", vm.sysvar1(), 8);
     printBank("sysvar2", vm.sysvar2(), 8);
     printBank("savebuf", vm.saveBuffer(), 16);
-    std::cout << "  salvo: pcA=0x" << std::hex << ctx.pcA << " pcB=0x" << ctx.pcB
+    std::cout << "  saved: pcA=0x" << std::hex << ctx.pcA << " pcB=0x" << ctx.pcB
               << " pcC=0x" << ctx.pcC << std::dec
-              << " nomeA=\"" << ctx.nameA << "\" nomeB=\"" << ctx.nameB
+              << " nameA=\"" << ctx.nameA << "\" nameB=\"" << ctx.nameB
               << "\" selector=" << ctx.selector << "\n";
     std::cout << "  loopA=0x" << std::hex << vm.loopPcA()
               << " loopB=0x" << vm.loopPcB() << std::dec << "\n";
 }
 
 
-// Rótulos dos sítios conhecidos da cadeia do slot 2, para o log UI_TRACE
-// identificar explicitamente a janela de escolha do presente, a do 930 e
-// o loop de agenda do MENU (membro+PC conferidos nos traces; nomes
-// corrigidos com o container start_abs, relatorio §18).
+// Labels of the known sites in the slot 2 chain, so the UI_TRACE log
+// explicitly identifies the gift-choice window, the 930 one and
+// the MENU schedule loop (member+PC checked in the traces; names
+// corrected with the start_abs container, relatorio §18).
 static std::string uiSiteLabel(const std::string& member, size_t pc) {
-    // Nomes corrigidos (container start_abs, relatorio §18):
-    // o presente é na cena MAYUMI, a lista é no MAIN e o loop de agenda é
-    // no MENU. Os PCs são os mesmos dos traces, que
-    // rodaram com os nomes deslocados de um membro.
+    // Corrected names (start_abs container, relatorio §18):
+    // the gift is in the MAYUMI scene, the list is in MAIN and the schedule loop is
+    // in MENU. The PCs are the same as in the traces, which
+    // ran with names shifted by one member.
     if(member=="MAYUMI" && (pc==0x1c6 || pc==0x20f)) return "present_choice_window";
     if(member=="MAYUMI" && pc==0x2e0) return "present_poll";
     if(member=="929" && pc==0x39) return "choice_929_window";
@@ -156,10 +156,10 @@ static std::string uiSiteLabel(const std::string& member, size_t pc) {
     return "";
 }
 
-// Fila de input scriptado: uma entrada por linha,
-//   hover X,Y [rótulo] | click X,Y [rótulo] | rclick X,Y [rótulo]
-//   key enter|space|escape [rótulo]
-// Linhas vazias e comentários com # são ignorados.
+// Scripted input queue: one entry per line,
+//   hover X,Y [label] | click X,Y [label] | rclick X,Y [label]
+//   key enter|space|escape [label]
+// Empty lines and # comments are ignored.
 static ScriptedInput parseScriptedInput(const std::string& line) {
     std::istringstream iss(line);
     std::string kind, arg, label;
@@ -167,33 +167,33 @@ static ScriptedInput parseScriptedInput(const std::string& line) {
     ScriptedInput in;
     auto parseXY = [&](const std::string& v) {
         const size_t comma=v.find(',');
-        if(comma==std::string::npos) throw std::runtime_error("input exige X,Y: "+line);
+        if(comma==std::string::npos) throw std::runtime_error("input requires X,Y: "+line);
         in.x=uint16_t(std::stoi(v.substr(0,comma)));
         in.y=uint16_t(std::stoi(v.substr(comma+1)));
     };
     if(kind=="hover" || kind=="click" || kind=="rclick") {
-        if(!(iss >> arg)) throw std::runtime_error("input sem X,Y: "+line);
+        if(!(iss >> arg)) throw std::runtime_error("input without X,Y: "+line);
         parseXY(arg);
         in.kind = kind=="hover" ? InputKind::Hover :
                   kind=="click" ? InputKind::ClickLeft : InputKind::ClickRight;
     } else if(kind=="key") {
-        if(!(iss >> arg)) throw std::runtime_error("key sem tecla: "+line);
+        if(!(iss >> arg)) throw std::runtime_error("key without a key name: "+line);
         if(arg=="enter") in.kind=InputKind::KeyEnter;
         else if(arg=="space") in.kind=InputKind::KeySpace;
         else if(arg=="escape" || arg=="esc") in.kind=InputKind::KeyEscape;
-        else throw std::runtime_error("tecla desconhecida no input: "+line);
+        else throw std::runtime_error("unknown key in input: "+line);
     } else if(kind.find(',')!=std::string::npos) {
         parseXY(kind);
         in.kind=InputKind::ClickLeft;
     } else {
-        throw std::runtime_error("linha de input desconhecida: "+line);
+        throw std::runtime_error("unknown input line: "+line);
     }
     if(iss >> label) in.label=label;
     return in;
 }
 static std::vector<ScriptedInput> readInputFile(const std::string& path) {
     std::ifstream f(path);
-    if(!f) throw std::runtime_error("não foi possível abrir --input-file "+path);
+    if(!f) throw std::runtime_error("could not open --input-file "+path);
     std::vector<ScriptedInput> out;
     std::string line;
     while(std::getline(f,line)) {
@@ -207,15 +207,15 @@ static std::vector<ScriptedInput> readInputFile(const std::string& path) {
     return out;
 }
 
-// Eventos reais da camada de UI (Fase G): coordenadas de JANELA,
-// convertidas pelo UiService (letterbox 640x400). Uma linha por evento:
-//   window W H [densidade]   (define a janela inicial)
+// Real UI-layer events (Phase G): WINDOW coordinates,
+// converted by UiService (640x400 letterbox). One line per event:
+//   window W H [density]   (sets the initial window)
 //   move X Y | click X Y | rclick X Y | key enter|space|escape|other
 //   resize W H | focus lost|gained | tick MS | quit
 struct UiEventFile { std::vector<UiEvent> events; int windowW=1280; int windowH=800; double density=1.0; };
 static UiEventFile readUiEventFile(const std::string& path) {
     std::ifstream f(path);
-    if(!f) throw std::runtime_error("não foi possível abrir --ui-events "+path);
+    if(!f) throw std::runtime_error("could not open --ui-events "+path);
     UiEventFile out;
     std::string line;
     int64_t clockMs=0;
@@ -239,7 +239,7 @@ static UiEventFile readUiEventFile(const std::string& path) {
             ev.type=k=="lost"?UiEventType::FocusLost:UiEventType::FocusGained; }
         else if(kind=="tick") { int64_t ms=0; iss>>ms; clockMs+=ms; ev.nowMs=clockMs; ev.type=UiEventType::Tick; }
         else if(kind=="quit") ev.type=UiEventType::Quit;
-        else throw std::runtime_error("evento UI desconhecido: "+line);
+        else throw std::runtime_error("unknown UI event: "+line);
         out.events.push_back(ev);
     }
     return out;
@@ -267,32 +267,32 @@ static int traceControlFlow(const DatScript& s, size_t event, bool skipUi=false,
                              const std::string& timbreName="",
                              const std::string& fxCapturePrefix="",
                              bool portuguese=false) {
-    std::cout << "flow parcial: CALL/RETURN/JUMP, condicionais/estores, pedidos SAVE/LOAD/página, savebuf, cadeias, random/branch aleatório, MULTI_TARGET_WRITE, pedidos de retângulo/hotspot, fronteira de input do mouse, estado de display/janelas, VAR_ALU_CHAIN, WHILE_CMP_JUMP, clip-min e cópia VAR, troca de membro (0x50/0x51/0x52/0x92 com carregador de archive); demais handlers não são executados\n";
-    // --entry: prólogo do membro (bytecodeBase), como o loader deixa o
-    // PC; sem ele, --flow N começa na âncora N (evento).
+    std::cout << "partial flow: CALL/RETURN/JUMP, conditionals/stores, SAVE/LOAD/page requests, savebuf, chains, random/branch, MULTI_TARGET_WRITE, rectangle/hotspot requests, mouse input boundary, display/window state, VAR_ALU_CHAIN, WHILE_CMP_JUMP, clip-min and VAR copy, member switch (0x50/0x51/0x52/0x92 with an archive loader); other handlers are not executed\n";
+    //--entry: member prologue (bytecodeBase), as the loader leaves the
+    // PC; without it, --flow N starts at anchor N (event).
     ScriptVM vm = entry ? ScriptVM(s) : ScriptVM(s,event);
-    if(entry) std::cout << "entrada do membro (bytecodeBase) pc=0x"
+    if(entry) std::cout << "member entry (bytecodeBase) pc=0x"
                         << std::hex << vm.pc() << std::dec << "\n";
     if(uiTrace) {
         vm.setInputQueue(inputs);
-        std::cout << "modo UI determinístico: fila de input com " << inputs.size()
-                  << " entradas; sem --skip-ui\n";
+        std::cout << "deterministic UI mode: input queue with " << inputs.size()
+                  << " entries; without --skip-ui\n";
     }
     if(!clicks.empty()) {
         std::vector<std::pair<uint16_t,uint16_t>> pts;
         for(const auto& c : clicks) pts.emplace_back(uint16_t(c.first), uint16_t(c.second));
         vm.setMouseClicks(pts);
-        std::cout << "cliques simulados:";
+        std::cout << "simulated clicks:";
         for(const auto& c : clicks) std::cout << " (" << c.first << "," << c.second << ")";
         std::cout << "\n";
     }
     if(loader) vm.setMemberLoader(loader);
     if(!initialMember.empty()) vm.setCurrentMemberName(initialMember);
-    // Serviço de SAVE (Fase E): com --save-file, 0x23 grava e 0x24 restaura
-    // de verdade (backup + escrita atômica); sem ele, continuam pedidos.
-    // O END é independente (FUN_00409e00/FUN_00409f70): --save-end pode
-    // ser usado sozinho. Ligar o loader faz o refresh inicial do
-    // savebuf, como o ctor da VM (FUN_00408ed0 -> FUN_00409e00).
+    // SAVE service (Phase E): with --save-file, 0x23 writes and 0x24 restores
+    // for real (backup + atomic write); without it, they remain requests.
+    // END is independent (FUN_00409e00/FUN_00409f70): --save-end can
+    // be used on its own. Turning on the loader does the initial refresh of the
+    // savebuf, like the VM ctor (FUN_00408ed0 -> FUN_00409e00).
     std::optional<SaveService> service;
     if(!savePath.empty() || !endPath.empty()) {
         service.emplace(savePath, endPath);
@@ -313,29 +313,29 @@ static int traceControlFlow(const DatScript& s, size_t event, bool skipUi=false,
                 return service->storeEnd(buf);
             });
         }
-        std::cout << "serviço SAVE ligado: "
-                  << (savePath.empty() ? std::string("(sem SAVE)") : savePath)
-                  << (endPath.empty() ? " (sem END)"
+        std::cout << "SAVE service on: "
+                  << (savePath.empty() ? std::string("(no SAVE)") : savePath)
+                  << (endPath.empty() ? " (no END)"
                                       : " + END " + endPath +
-                                        (endLoaded ? " (savebuf carregado no boot)"
-                                                   : " (END ausente/não abriu; savebuf zerado)"))
+                                        (endLoaded ? " (savebuf loaded at boot)"
+                                                   : " (END missing/did not open; savebuf zeroed)"))
                   << "\n";
     }
     if(restoreSlot>=0) {
-        if(!service) throw std::runtime_error("--restore-slot exige --save-file");
+        if(!service) throw std::runtime_error("--restore-slot requires --save-file");
         auto loaded=service->loadSlot(uint8_t(restoreSlot));
-        if(!loaded) throw std::runtime_error("slot vazio ou inválido para --restore-slot");
+        if(!loaded) throw std::runtime_error("empty or invalid slot for --restore-slot");
         vm.restoreSaveState(*loaded);
-        std::cout << "stores restaurados do slot " << restoreSlot << " (\"" << loaded->nameA << "\"/\"" << loaded->nameB << "\", sel=" << loaded->selector << ")\n";
+        std::cout << "stores restored from slot " << restoreSlot << " (\"" << loaded->nameA << "\"/\"" << loaded->nameB << "\", sel=" << loaded->selector << ")\n";
     }
     if(loadSlot>=0) {
-        // Load completo como o 0x24 C==0, sem script chamador: stores +
-        // membro selecionado na entrada + contexto de retorno. É o
-        // ponto de partida fiel para re-derivar uma cadeia de SAVE.
-        if(!service) throw std::runtime_error("--load-slot exige --save-file");
-        if(!loader) throw std::runtime_error("--load-slot exige archive (--member)");
+        // Full load like 0x24 C==0, with no calling script: stores +
+        // member selected at entry + return context. It is the
+        // faithful starting point for re-deriving a SAVE chain.
+        if(!service) throw std::runtime_error("--load-slot requires --save-file");
+        if(!loader) throw std::runtime_error("--load-slot requires an archive (--member)");
         auto loaded=service->loadSlot(uint8_t(loadSlot));
-        if(!loaded) throw std::runtime_error("slot vazio ou inválido para --load-slot");
+        if(!loaded) throw std::runtime_error("empty or invalid slot for --load-slot");
         VmStep r=vm.loadSavedSlot(*loaded, uint8_t(loadSlot));
         std::cout << r.detail << "\n";
         if(r.kind==VmStepKind::Error || r.kind==VmStepKind::Halted) {
@@ -343,26 +343,26 @@ static int traceControlFlow(const DatScript& s, size_t event, bool skipUi=false,
             return r.kind==VmStepKind::Error ? 1 : 0;
         }
     }
-    // Renderização (Fase H): com --mrs-archive, cada pedido de desenho
-    // compõe pixels; com --render-capture PREFIXO, frames PNG são
-    // gravados nos polls/telefone e no fim, com hash do framebuffer.
+    // Rendering (Phase H): with --mrs-archive, each draw request
+    // composes pixels; with --render-capture PREFIX, PNG frames are
+    // written at polls/phone and at the end, with a framebuffer hash.
     std::optional<RenderService> renderer;
     if(!mrsPath.empty() || !capturePrefix.empty() ||
        !fxCapturePrefix.empty()) {
         auto resources=std::make_shared<ResourceService>(
             ResourceService::Archives{mrsPath,"","",""});
         renderer.emplace(resources);
-        // --pt-br: sobreposicao de graficos/placas em portugues
-        // nas capturas do inspetor (padrao: ingles, como antes).
+        //--pt-br: Portuguese chart/sign overlay
+        // in the inspector captures (default: English, as before).
         renderer->setPortuguese(portuguese);
-        std::cout << "renderização ligada: MRS=" << (mrsPath.empty()?"(nenhum)":mrsPath)
-                  << (capturePrefix.empty()?"":" captura="+capturePrefix) << "\n";
+        std::cout << "rendering on: MRS=" << (mrsPath.empty()?"(none)":mrsPath)
+                  << (capturePrefix.empty()?"":" capture="+capturePrefix) << "\n";
     }
-    // Áudio (Fase I): com --midi-archive/--eff-archive, pedidos
-    // 0x60-0x67 resolvem via AudioService (backend offline, sem
-    // dispositivo) e o host liga FLAG[7]/FLAG[14] como a config de
-    // som do aplicativo original. --audio-render ARQ:SEG grava o
-    // mix offline determinístico no fim.
+    // Audio (Phase I): with --midi-archive/--eff-archive, requests
+    // 0x60-0x67 resolve via AudioService (offline backend, no
+    // device) and the host sets FLAG[7]/FLAG[14] like the original
+    // app's sound config. --audio-render FILE:SEC writes the
+    // deterministic offline mix at the end.
     std::optional<AudioService> audio;
     if(!midiPath.empty() || !effPath.empty() || !audioRender.empty()) {
         auto resources=std::make_shared<ResourceService>(
@@ -371,10 +371,10 @@ static int traceControlFlow(const DatScript& s, size_t event, bool skipUi=false,
         if(!soundfontPath.empty())
             audio->setSoundfontOverride(soundfontPath);
         if(!timbreName.empty() && !audio->setTimbre(timbreName))
-            throw std::runtime_error("--timbre inválido: "+timbreName);
+            throw std::runtime_error("invalid --timbre: "+timbreName);
         vm.setAudioEnable(true,true);
-        std::cout << "áudio ligado: MIDI=" << (midiPath.empty()?"(nenhum)":midiPath)
-                  << " EFF=" << (effPath.empty()?"(nenhum)":effPath)
+        std::cout << "audio on: MIDI=" << (midiPath.empty()?"(none)":midiPath)
+                  << " EFF=" << (effPath.empty()?"(none)":effPath)
                   << " backend=offline timbre="
                   << audio->soundfontStatus() << "\n";
     }
@@ -399,8 +399,8 @@ static int traceControlFlow(const DatScript& s, size_t event, bool skipUi=false,
         uiService->setLogger([](const std::string& l){ std::cout<<l<<"\n"; });
         uiService->setViewport(uiEvents->windowW, uiEvents->windowH, uiEvents->density);
         if(uiTimeoutMs>0) uiService->setWaitTimeoutMs(uiTimeoutMs);
-        std::cout << "modo UI interativo headless: " << uiEvents->events.size()
-                  << " eventos reais em coordenadas de janela\n";
+        std::cout << "headless interactive UI mode: " << uiEvents->events.size()
+                  << " real events in window coordinates\n";
     }
     size_t agendaPolls=0, agendaSelects=0, agendaConfirm=0, agendaCancel=0, turns=0;
     std::string lastUiSignature;
@@ -471,9 +471,9 @@ static int traceControlFlow(const DatScript& s, size_t event, bool skipUi=false,
         if(audio) {
             for(const auto& line : audio->observeStep(r))
                 std::cout << line << "\n";
-            // Tick virtual do host (modelo do tracer): 100 ms por
-            // passo avança música/efeitos e resolve a espera do
-            // 0x66 sem relógio de parede.
+            // Host virtual tick (tracer model): 100 ms per
+            // step advances music/effects and resolves the 0x66 wait
+            // without a wall clock.
             for(const auto& line : audio->advance(0.1))
                 std::cout << line << "\n";
             vm.setPcmBusy(audio->pcmBusy());
@@ -482,12 +482,12 @@ static int traceControlFlow(const DatScript& s, size_t event, bool skipUi=false,
             for(const auto& line : renderer->observeStep(r,vm))
                 std::cout << line << "\n";
             if(r.opcode==0xad || r.opcode==0x70) captureFrame(vm.currentMemberName());
-            // --fx-phase-capture PREFIXO (secao 64, opt-in): na
-            // primeira ocorrencia de cada subop 0x16/0x17, captura
-            // o frame antes do efeito e apos cada tick de fase no
-            // relogio virtual (18 ms/tick, gate >17 ms), ate
-            // concluir. Sem a opcao, o fluxo scripted nao ticka e
-            // o resultado final e o de sempre.
+            //--fx-phase-capture PREFIX (section 64, opt-in): on the
+            // first occurrence of each subop 0x16/0x17, captures
+            // the frame before the effect and after each phase tick on the
+            // virtual clock (18 ms/tick, >17 ms gate), until
+            // completion. Without the option, the scripted flow does not tick and
+            // the final result is the usual one.
             if(!fxCapturePrefix.empty() && renderer->fxAnimPending()) {
                 const auto info=renderer->fxAnimInfo();
                 static std::set<int> fxCaptured;
@@ -499,7 +499,7 @@ static int traceControlFlow(const DatScript& s, size_t event, bool skipUi=false,
                             std::to_string(info.sub)+"_"+tag+".png";
                         const bool ok=renderer->writePng(path);
                         std::cout << "FX_PHASE sub=" << info.sub
-                                  << " fase=" << tag
+                                  << " phase=" << tag
                                   << " total=" << info.total
                                   << " rect=" << info.dx << "," << info.dy
                                   << "," << info.sw << "," << info.sh
@@ -517,7 +517,7 @@ static int traceControlFlow(const DatScript& s, size_t event, bool skipUi=false,
                                 renderer->advanceVirtual(18))
                             std::cout << line << "\n";
                         snap(renderer->fxAnimPending()
-                                 ? "fase"+std::to_string(
+                                 ? "phase"+std::to_string(
                                        renderer->fxAnimInfo().phase)
                                  : "final");
                     }
@@ -536,15 +536,15 @@ static int traceControlFlow(const DatScript& s, size_t event, bool skipUi=false,
                 if(r.uiTrace.find("result=confirm_p1")!=std::string::npos) ++agendaConfirm;
                 if(r.uiTrace.find("result=cancel_p2")!=std::string::npos) ++agendaCancel;
             }
-            // Loop de região sem progresso e sem consumir input: para com
-            // diagnóstico em vez de girar até o limite de passos.
+            // Region loop with no progress and consuming no input: stops with a
+            // diagnosis instead of spinning until the step limit.
             if(r.inputConsumed<0 && r.opcode==0xae && !r.uiMatch) {
                 if(r.uiTrace==lastUiSignature) {
                     if(++sameUiStreak>=200) {
                         std::cout << "UI_LOOP_NO_PROGRESS member=" << r.member
                                   << " pc=0x" << std::hex << r.pc << std::dec
-                                  << " repetições=" << sameUiStreak
-                                  << "; mouse não casa e nenhum input é consumido\n";
+                                  << " repetitions=" << sameUiStreak
+                                  << "; mouse does not match and no input is consumed\n";
                         printUiSummary(); dumpFinalState(vm); return 4;
                     }
                 } else { lastUiSignature=r.uiTrace; sameUiStreak=0; }
@@ -554,13 +554,13 @@ static int traceControlFlow(const DatScript& s, size_t event, bool skipUi=false,
         auto it=opcodeNames.find(r.opcode); if(it!=opcodeNames.end()) std::cout << " " << it->second;
         std::cout << "\n";
         if(r.turnEnd) {
-            // Multi-turno: o dispatcher retorna com op=-1 e o host chama
-            // de novo; o tracer continua no PC já avançado, contando o
-            // turno. LOAD_PAGE é resolvido pelo ResourceService (Fase F)
-            // no archive em uso, sem renderizar.
+            // Multi-turn: the dispatcher returns with op=-1 and the host calls
+            // again; the tracer continues at the already-advanced PC, counting the
+            // turn. LOAD_PAGE is resolved by ResourceService (Phase F)
+            // in the archive in use, without rendering.
             ++turns;
             std::cout << "  [TURN_END " << turns << " " << r.detail
-                      << " -> membro=" << vm.currentMemberName()
+                      << " -> member=" << vm.currentMemberName()
                       << " pc=0x" << std::hex << vm.pc() << std::dec << "]\n";
             if(r.detail.rfind("CALL ",0)==0 || r.detail.rfind("JUMP ",0)==0 ||
                r.detail.rfind("RESTORE_NAMED_SCRIPT_CONTEXT",0)==0 ||
@@ -580,7 +580,7 @@ static int traceControlFlow(const DatScript& s, size_t event, bool skipUi=false,
                               << " bytes=" << pg.bytes.size() << "]\n";
                 } else {
                     std::cout << "  [PAGE_UNRESOLVED resource=" << r.contextMember
-                              << " erro=" << page.error->message << "]\n";
+                              << " error=" << page.error->message << "]\n";
                 }
             }
             continue;
@@ -592,9 +592,9 @@ static int traceControlFlow(const DatScript& s, size_t event, bool skipUi=false,
         if(r.kind==VmStepKind::UiWait && uiService && uiEvents &&
            uiEventIdx<uiEvents->events.size()) {
             uiService->noteWaiting();
-            // Espera de UI com eventos reais restantes: entrega eventos
-            // até um ser aceito (ou quit/pausa resolver), sem avançar a
-            // VM enquanto pausado. Opções coletadas são impressas.
+            // UI wait with real events remaining: delivers events
+            // until one is accepted (or quit/pause resolves), without advancing the
+            // VM while paused. Collected options are printed.
             if(uiService->pollWaiting()) {
                 std::cout << "UI_POLL_ITEMS count="
                           << uiService->pollItems().size()
@@ -621,49 +621,49 @@ static int traceControlFlow(const DatScript& s, size_t event, bool skipUi=false,
                 if(handled) { resumed=true; break; }
             }
             if(uiService->quitRequested()) {
-                std::cout << "UI_QUIT eventos=" << uiService->eventsHandled()
-                          << " ignorados=" << uiService->eventsIgnored() << "\n";
+                std::cout << "UI_QUIT events=" << uiService->eventsHandled()
+                          << " ignored=" << uiService->eventsIgnored() << "\n";
                 printUiSummary(); dumpFinalState(vm); return 0;
             }
             if(resumed) continue;
         }
         if(r.kind==VmStepKind::Halted || r.kind==VmStepKind::Error || r.kind==VmStepKind::UiWait || r.kind==VmStepKind::ContextChange || r.kind==VmStepKind::PageLoadRequest || r.kind==VmStepKind::SaveLoadRequest || r.kind==VmStepKind::SaveWriteRequest) {
-            std::cout << r.detail << " em 0x" << std::hex << r.pc << std::dec << "\n";
+            std::cout << r.detail << " at 0x" << std::hex << r.pc << std::dec << "\n";
             printUiSummary(); dumpFinalState(vm);
             return r.kind==VmStepKind::UiWait ? 3 : r.kind==VmStepKind::Error ? 1 : 0;
         }
         if(r.detail.rfind("CALL ",0)==0 || r.detail.rfind("JUMP ",0)==0 || r.detail=="RETURN")
             std::cout << "  -> " << r.detail << " @0x" << std::hex << r.nextPc << std::dec
                       << " (stack=" << r.stackDepth << ")\n";
-        else if(r.detail.rfind("branch ",0)==0 || r.detail.find("; branch ")!=std::string::npos || r.detail.rfind("TEST_CHAIN passou; branch ",0)==0 || r.detail.rfind("WHILE_CMP_JUMP passou; branch ",0)==0)
+        else if(r.detail.rfind("branch ",0)==0 || r.detail.find("; branch ")!=std::string::npos || r.detail.rfind("TEST_CHAIN passed; branch ",0)==0 || r.detail.rfind("WHILE_CMP_JUMP passed; branch ",0)==0)
             std::cout << "  -> " << r.detail << " @0x" << std::hex << r.nextPc << std::dec << "\n";
-        else if((r.opcode==0x40 || r.opcode==0x41 || r.opcode==0x43 || r.opcode==0x44 || r.opcode==0x45) && r.detail=="condição falsa")
+        else if((r.opcode==0x40 || r.opcode==0x41 || r.opcode==0x43 || r.opcode==0x44 || r.opcode==0x45) && r.detail=="false condition")
             std::cout << "  [" << r.detail << "]\n";
-        else if(r.opcode==0x4a || r.opcode==0x95 || r.opcode==0x98 || r.opcode==0x99 || r.opcode==0x9a || r.opcode==0x9b || (r.opcode==0x42 && r.detail=="TEST_CHAIN falhou"))
+        else if(r.opcode==0x4a || r.opcode==0x95 || r.opcode==0x98 || r.opcode==0x99 || r.opcode==0x9a || r.opcode==0x9b || (r.opcode==0x42 && r.detail=="TEST_CHAIN failed"))
             std::cout << "  [" << r.detail << "]\n";
-        else if(r.detail=="UI ignorada estruturalmente") std::cout << "  [" << r.detail << "]\n";
+        else if(r.detail=="UI structurally ignored") std::cout << "  [" << r.detail << "]\n";
         else if(r.detail.rfind("SWITCH_ALT_SCRIPT",0)==0 || r.detail.rfind("RESTORE_NAMED_SCRIPT_CONTEXT",0)==0 ||
                 r.detail.rfind("RESET_SCRIPT_CONTEXT",0)==0 || r.detail.rfind("REPLACE_SCRIPT_CONTEXT",0)==0)
             std::cout << "  -> " << r.detail << " @0x" << std::hex << r.nextPc << std::dec
-                      << " (membro=" << vm.currentMemberName() << " frames=" << vm.contextDepth() << ")\n";
+                      << " (member=" << vm.currentMemberName() << " frames=" << vm.contextDepth() << ")\n";
         else if(r.opcode==0x14 || r.opcode==0x17 || r.opcode==0x23 || r.opcode==0x24 || r.opcode==0x29 || r.opcode==0x2a || r.opcode==0x3a || r.opcode==0x71 || r.opcode==0xad || r.opcode==0xae || r.opcode==0x48 || r.opcode==0x49 || r.opcode==0x4b || r.opcode==0x4c || r.opcode==0x4d || r.opcode==0x53 || r.opcode==0x54 || r.opcode==0x83 || r.opcode==0x89 || r.opcode==0x94)
             std::cout << "  [" << r.detail << "]\n";
     }
-    std::cout << "limite de " << maxSteps << " passos atingido\n";
+    std::cout << "limit of " << maxSteps << " steps reached\n";
     printUiSummary();
     dumpFinalState(vm);
     return 5;
 }
 
-// Prova headless do BGM assíncrono (§30): sem dispositivo de áudio.
-// --bgm-async MIDI FAIXA [--soundfont X|none] [--timbre auto|soundfont|modelo|fm-opl]
-//   Renderiza o loop da faixa em fundo (poll de 1 ms simulando o
-//   frame do host: mede bloqueio do start, bloqueio máximo de cada
-//   poll, tempo até o PCM pronto) e, num serviço novo, o render
-//   síncrono anterior; hashes/frames têm de ser idênticos.
-// --bgm-async-stress MIDI A B C [--soundfont X|none] [--timbre auto|soundfont|modelo|fm-opl]
-//   Troca rápida A->B->C (só C pode ser entregue), stop durante o
-//   render e destruição do serviço durante o render (quit).
+// Headless proof of async BGM (§30): no audio device.
+//--bgm-async MIDI TRACK [--soundfont X|none] [--timbre auto|soundfont|modelo|fm-opl]
+//   Renders the track loop in the background (1 ms poll simulating the
+//   host frame: measures start blocking, max blocking of each
+//   poll, time until PCM ready) and, in a fresh service, the previous
+//   synchronous render; hashes/frames must be identical.
+//--bgm-async-stress MIDI A B C [--soundfont X|none] [--timbre auto|soundfont|modelo|fm-opl]
+//   Fast switch A->B->C (only C may be delivered), stop during the
+//   render and service destruction during the render (quit).
 static VmStep audioStep(AudioKind kind, const std::string& name,
                         bool playNow) {
     VmStep step;
@@ -695,7 +695,7 @@ static int bgmAsyncMain(int argc, char** argv, bool stress) {
             if(!soundfontPath.empty())
                 audio->setSoundfontOverride(soundfontPath);
             if(!timbreName.empty() && !audio->setTimbre(timbreName))
-                throw std::runtime_error("--timbre inválido: "+timbreName);
+                throw std::runtime_error("invalid --timbre: "+timbreName);
             return audio;
         };
         if(!stress) {
@@ -720,7 +720,7 @@ static int bgmAsyncMain(int argc, char** argv, bool stress) {
                     std::chrono::milliseconds(1));
             }
             const double readyMs=msSince(t0);
-            if(!pcm) { std::cerr<<"bgm-async: sem PCM\n"; return 1; }
+            if(!pcm) { std::cerr<<"bgm-async: no PCM\n"; return 1; }
             const uint64_t asyncHash=pcmHash(*pcm);
             const size_t asyncFrames=pcm->size();
             audio.reset();
@@ -743,7 +743,7 @@ static int bgmAsyncMain(int argc, char** argv, bool stress) {
                      <<" hash="<<std::hex<<asyncHash<<std::dec
                      <<" sync_ms="<<syncMs
                      <<" sync_hash="<<std::hex<<syncHash<<std::dec
-                     <<" igual="<<(igual?1:0)<<"\n";
+                     <<" equal="<<(igual?1:0)<<"\n";
             return igual?0:1;
         }
         if(tracks.size()!=3) return 2;
@@ -751,7 +751,7 @@ static int bgmAsyncMain(int argc, char** argv, bool stress) {
         std::string delivered;
         {
             auto audio=makeAudio();
-            audio->backendName(); // carga da soundfont é do arranque
+            audio->backendName(); // soundfont loading is part of startup
             for(const auto& t: tracks) {
                 auto t0=std::chrono::steady_clock::now();
                 audio->observeStep(audioStep(AudioKind::MidiLoad,t,true));
@@ -768,14 +768,14 @@ static int bgmAsyncMain(int argc, char** argv, bool stress) {
                 std::this_thread::sleep_for(
                     std::chrono::milliseconds(1));
             }
-            // Stop durante o render: nada pode ser entregue depois.
+            // Stop during the render: nothing may be delivered afterwards.
             audio->observeStep(audioStep(AudioKind::MidiLoad,
                                          tracks[0],true));
             audio->startMusicLoopRenderAsync();
             audio->observeStep(audioStep(AudioKind::MidiStop,"",false));
             const bool stopOk=!audio->musicLoopRenderPending() &&
                               !audio->takeMusicLoopPcmIfReady();
-            // Quit durante o render: destrutor cancela e faz join.
+            // Quit during the render: destructor cancels and joins.
             audio->observeStep(audioStep(AudioKind::MidiLoad,
                                          tracks[1],true));
             audio->startMusicLoopRenderAsync();
@@ -798,16 +798,16 @@ static int bgmAsyncMain(int argc, char** argv, bool stress) {
 }
 
 
-// Prova headless do BGM em streaming (§62): sem dispositivo.
-// --bgm-stream MIDI FAIXA [--soundfont X|none] [--timbre auto|soundfont|modelo|fm-opl]
-//   Mede tempo até o primeiro pedaço (primeiro som), margem do
-//   produtor sobre consumo em tempo real, consome o stream em
-//   fatias irregulares de callback (incl. wrap do loop) e compara
-//   hash/frames com o render inteiro síncrono de um serviço novo;
-//   depois repete a faixa no mesmo serviço (cache de sessão).
-// --bgm-stream-stress MIDI A B C [--soundfont X|none] [--timbre auto|soundfont|modelo|fm-opl]
-//   Troca rápida A->B->C (só C entrega, prefixo conferido), stop
-//   durante o stream e destruição durante o stream (quit).
+// Headless proof of streaming BGM (§62): no device.
+//--bgm-stream MIDI TRACK [--soundfont X|none] [--timbre auto|soundfont|modelo|fm-opl]
+//   Measures time to the first chunk (first sound), producer margin
+//   over real-time consumption, consumes the stream in
+//   irregular callback slices (incl. loop wrap) and compares
+//   hash/frames with the full synchronous render of a fresh service;
+//   then repeats the track in the same service (session cache).
+//--bgm-stream-stress MIDI A B C [--soundfont X|none] [--timbre auto|soundfont|modelo|fm-opl]
+//   Fast switch A->B->C (only C delivers, prefix checked), stop
+//   during the stream and destruction during the stream (quit).
 static int bgmStreamMain(int argc, char** argv, bool stress) {
     try {
         const std::string midiArchive=argv[2];
@@ -827,7 +827,7 @@ static int bgmStreamMain(int argc, char** argv, bool stress) {
             if(!soundfontPath.empty())
                 audio->setSoundfontOverride(soundfontPath);
             if(!timbreName.empty() && !audio->setTimbre(timbreName))
-                throw std::runtime_error("--timbre inválido: "+timbreName);
+                throw std::runtime_error("invalid --timbre: "+timbreName);
             return audio;
         };
         if(!stress) {
@@ -849,9 +849,9 @@ static int bgmStreamMain(int argc, char** argv, bool stress) {
                 std::this_thread::sleep_for(
                     std::chrono::microseconds(100));
             }
-            if(firstMs<0) { std::cerr<<"bgm-stream: sem PCM\n"; return 1; }
+            if(firstMs<0) { std::cerr<<"bgm-stream: no PCM\n"; return 1; }
             const size_t total=audio->musicStreamTotalFrames();
-            const size_t extra=12345; // além do fim: prova o wrap
+            const size_t extra=12345; // past the end: proves the wrap
             std::vector<int16_t> consumed;
             consumed.reserve(total+extra);
             double maxReadMs=0;
@@ -873,9 +873,9 @@ static int bgmStreamMain(int argc, char** argv, bool stress) {
                             std::chrono::microseconds(500));
                 }
             });
-            // Margem do produtor sobre um consumidor em tempo real
-            // a partir do primeiro som: available(t) menos o que o
-            // relógio de reprodução já teria consumido.
+            // Producer margin over a real-time consumer
+            // from the first sound: available(t) minus what the
+            // playback clock would already have consumed.
             double minAhead=double(firstFrames);
             double completeMs=-1;
             while(msSince(t0)<180000) {
@@ -894,7 +894,7 @@ static int bgmStreamMain(int argc, char** argv, bool stress) {
             }
             consumer.join();
             if(completeMs<0 || consumed.size()!=total+extra) {
-                std::cerr<<"bgm-stream: incompleto\n"; return 1;
+                std::cerr<<"bgm-stream: incomplete\n"; return 1;
             }
             const uint64_t streamHash=pcmHash(std::vector<int16_t>(
                 consumed.begin(),consumed.begin()+total));
@@ -911,8 +911,8 @@ static int bgmStreamMain(int argc, char** argv, bool stress) {
             const int loopSeam=total?std::abs(
                 int(consumed[0])-consumed[total-1]):0;
             const uint64_t underrun=audio->musicStreamUnderrunFrames();
-            // Cache de sessão: mesma faixa de novo, primeiro pedaço
-            // sem re-renderizar.
+            // Session cache: same track again, first chunk
+            // without re-rendering.
             audio->observeStep(audioStep(AudioKind::MidiLoad,
                                          tracks[0],true));
             auto tc=std::chrono::steady_clock::now();
@@ -946,7 +946,7 @@ static int bgmStreamMain(int argc, char** argv, bool stress) {
                      <<" hash="<<std::hex<<streamHash<<std::dec
                      <<" sync_ms="<<syncMs
                      <<" sync_hash="<<std::hex<<syncHash<<std::dec
-                     <<" igual="<<(igual?1:0)
+                     <<" equal="<<(igual?1:0)
                      <<" loop_ok="<<(loopOk?1:0)
                      <<" loop_seam_diff="<<loopSeam
                      <<" boundary_max_diff="<<boundaryMax
@@ -963,7 +963,7 @@ static int bgmStreamMain(int argc, char** argv, bool stress) {
         double dtorMs=0;
         {
             auto audio=makeAudio();
-            audio->backendName(); // carga da soundfont é do arranque
+            audio->backendName(); // soundfont loading is part of startup
             for(const auto& t: tracks) {
                 auto t0=std::chrono::steady_clock::now();
                 audio->observeStep(audioStep(AudioKind::MidiLoad,t,true));
@@ -983,11 +983,11 @@ static int bgmStreamMain(int argc, char** argv, bool stress) {
                     std::this_thread::sleep_for(
                         std::chrono::microseconds(200));
             }
-            // Prefixo entregue é o da última faixa (referência:
-            // trecho inicial de um serviço novo). Cancela o stream
-            // antes da referência: no host há um synth só,
-            // serializado; dois synths renderizando ao mesmo tempo
-            // não é caminho do produto.
+            // Delivered prefix is the last track's (reference:
+            // opening stretch from a fresh service). Cancels the stream
+            // before the reference: on the host there is a single synth,
+            // serialized; two synths rendering at the same time
+            // is not a product path.
             audio->cancelMusicStream();
             auto ref=makeAudio();
             std::string error;
@@ -1008,7 +1008,7 @@ static int bgmStreamMain(int argc, char** argv, bool stress) {
                          <<" prefix_frames="<<prefix.size()
                          <<" ref_frames="<<refPcm->size()<<"\n";
             }
-            // Stop durante o stream: nada mais é entregue.
+            // Stop during the stream: nothing more is delivered.
             audio->observeStep(audioStep(AudioKind::MidiLoad,
                                          tracks[0],true));
             audio->startMusicStream();
@@ -1021,7 +1021,7 @@ static int bgmStreamMain(int argc, char** argv, bool stress) {
             stopOk=got==0 && !audio->musicStreamActive() &&
                 std::all_of(buf,buf+1024,
                             [](int16_t v){ return v==0; });
-            // Quit durante o stream: destrutor cancela e faz join.
+            // Quit during the stream: destructor cancels and joins.
             audio->observeStep(audioStep(AudioKind::MidiLoad,
                                          tracks[1],true));
             audio->startMusicStream();
@@ -1055,11 +1055,11 @@ int main(int argc, char** argv) {
     if(argc>=6 && std::string(argv[1])=="--bgm-stream-stress")
         return bgmStreamMain(argc,argv,true);
     if(argc>=5 && std::string(argv[1])=="--midi-render") {
-        // Prova offline de timbre (§29): renderiza [0,SEG) de uma
-        // faixa do archive MIDI no backend vigente (soundfont GM do
-        // sistema ou modelo) e grava WAV mono; nenhum dispositivo
-        // de áudio é aberto. Uso:
-        //   --midi-render MIDI M011.MID saida.wav:15 [--soundfont X|none] [--timbre auto|soundfont|modelo|fm-opl]
+        // Offline timbre proof (§29): renders [0,SEC) of a
+        // track from the MIDI archive on the current backend (system GM
+        // soundfont or model) and writes mono WAV; no audio
+        // device is opened. Usage:
+        //   --midi-render MIDI M011.MID output.wav:15 [--soundfont X|none] [--timbre auto|soundfont|modelo|fm-opl]
         try {
             const std::string midiArchive=argv[2], track=argv[3];
             const std::string spec=argv[4];
@@ -1070,7 +1070,7 @@ int main(int argc, char** argv) {
                 else if(std::string(argv[i])=="--timbre" && i+1<argc)
                     timbreName=argv[++i];
                 else throw std::runtime_error(
-                    std::string("opção desconhecida: ")+argv[i]);
+                    std::string("unknown option: ")+argv[i]);
             }
             const size_t colon=spec.rfind(':');
             const std::string path=spec.substr(0,colon);
@@ -1082,7 +1082,7 @@ int main(int argc, char** argv) {
             if(!soundfontPath.empty())
                 audio.setSoundfontOverride(soundfontPath);
             if(!timbreName.empty() && !audio.setTimbre(timbreName))
-                throw std::runtime_error("--timbre inválido: "+timbreName);
+                throw std::runtime_error("invalid --timbre: "+timbreName);
             std::string error;
             auto pcm=audio.renderTrackPcm(track,secs,error);
             if(!pcm) { std::cerr << error << "\n"; return 1; }
@@ -1105,7 +1105,7 @@ int main(int argc, char** argv) {
         try {
             const size_t slot=std::stoul(argv[3]);
             std::ifstream f(argv[2],std::ios::binary);
-            if(!f) throw std::runtime_error("não foi possível abrir o SAVE");
+            if(!f) throw std::runtime_error("could not open the SAVE");
             const std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(f)),{});
             const auto s=parseSaveGameSlot(bytes,slot);
             std::cout << "slot=" << slot << " sys1=" << unsigned(s.sysvar1[0])
@@ -1117,11 +1117,11 @@ int main(int argc, char** argv) {
             return 0;
         } catch(const std::exception& e) { std::cerr << e.what() << "\n"; return 1; }
     }
-    if (argc < 2 || argc > 64) { std::cerr << "uso: truelove_dat_inspect --save-slot SAVE slot | arquivo.DAT [índice|--calls|--flow índice [--skip-ui] [--save-file SAVE [--save-end END] [--restore-slot N|--load-slot N] [--entry] [--click X,Y ... | --ui-trace --input-file fila.txt [--input 'hover X,Y rotulo'] [--max-steps N]]]] | archive --list | archive --member nome.DAT [índice|--calls|--flow índice [--skip-ui] [--save-file SAVE [--save-end END] [--restore-slot N|--load-slot N] [--entry] [--click X,Y ... | --ui-trace --input-file fila.txt [--input 'hover X,Y rotulo'] [--max-steps N]]]]\n"; return 2; }
+    if (argc < 2 || argc > 64) { std::cerr << "usage: truelove_dat_inspect --save-slot SAVE slot | file.DAT [index|--calls|--flow index [--skip-ui] [--save-file SAVE [--save-end END] [--restore-slot N|--load-slot N] [--entry] [--click X,Y ... | --ui-trace --input-file queue.txt [--input 'hover X,Y label'] [--max-steps N]]]] | archive --list | archive --member name.DAT [index|--calls|--flow index [--skip-ui] [--save-file SAVE [--save-end END] [--restore-slot N|--load-slot N] [--entry] [--click X,Y ... | --ui-trace --input-file queue.txt [--input 'hover X,Y label'] [--max-steps N]]]]\n"; return 2; }
     try {
         if(argc==4 && std::string(argv[2])=="--resource") {
-            // Fase F: resolve um recurso do archive e imprime metadados
-            // verificados (sem renderizar nem tocar áudio).
+            // Phase F: resolves an archive resource and prints verified
+            // metadata (without rendering or playing audio).
             const std::string archivePath=argv[1], memberName=argv[3];
             ResourceService service({archivePath, archivePath, archivePath, archivePath});
             auto ext=[&](const char* e) {
@@ -1176,18 +1176,18 @@ int main(int argc, char** argv) {
                           << " bytes=" << pg.bytes.size() << "\n";
                 return 0;
             }
-            std::cerr << "--resource exige membro .MRS/.MID/.WAV/.DAT\n";
+            std::cerr << "--resource requires a .MRS/.MID/.WAV/.DAT member\n";
             return 2;
         }
         if(argc==3 && std::string(argv[2])=="--list") {
             for(const auto& m:listDatArchiveMembers(argv[1]))
-                std::cout << m.name << "\t" << (m.end-m.begin) << " bytes" << (m.end==m.begin?" [vazio]":"") << "\n";
+                std::cout << m.name << "\t" << (m.end-m.begin) << " bytes" << (m.end==m.begin?" [empty]":"") << "\n";
             return 0;
         }
         DatScript s;
         if(argc>=4 && std::string(argv[2])=="--member") s=readDatScript(argv[1],argv[3]);
         else s=readDatScript(argv[1]);
-        if(s.isEmpty) { std::cout << "membro vazio (entrada de índice do archive)\n"; return 0; }
+        if(s.isEmpty) { std::cout << "empty member (archive index entry)\n"; return 0; }
         if (s.isNameTable) {
             std::cout << "nametable ROR-2 labels=" << s.labels.size() << "\n";
             for (size_t i=0; i<s.labels.size(); ++i) std::cout << i << ": " << s.labels[i] << "\n";
@@ -1202,8 +1202,8 @@ int main(int argc, char** argv) {
         }
         size_t encodedRecords=0;
         for (const auto& r : s.records) if (r.mode != "plain") ++encodedRecords;
-        if (encodedRecords) std::cout << "buffer lógico ativo: " << encodedRecords
-                  << " registro(s) codificado(s); âncoras traduzidas para o buffer lógico\n";
+        if (encodedRecords) std::cout << "logical buffer active: " << encodedRecords
+                  << " encoded record(s); anchors translated to the logical buffer\n";
         if((argc==3 && std::string(argv[2])=="--calls") ||
                 (argc==5 && std::string(argv[2])=="--member" && std::string(argv[4])=="--calls")) {
             dumpCallGraph(s);
@@ -1212,10 +1212,10 @@ int main(int argc, char** argv) {
                 (argc>=6 && std::string(argv[2])=="--member" && std::string(argv[4])=="--flow")) {
             bool fromArchive=std::string(argv[2])=="--member";
             size_t event=std::stoul(fromArchive ? argv[5] : argv[3]);
-            if(event>=s.anchors.size()) throw std::runtime_error("índice de evento fora da tabela de âncoras");
-            // Opções após o índice, em qualquer ordem: --skip-ui,
-            // --save-file SAVE [--save-end END] (Fase E: liga o serviço de
-            // SAVE; sem --save-file, 0x23/0x24 continuam emitindo pedidos).
+            if(event>=s.anchors.size()) throw std::runtime_error("event index outside the anchor table");
+            // Options after the index, in any order: --skip-ui,
+            //--save-file SAVE [--save-end END] (Phase E: enables the SAVE
+            // service; without --save-file, 0x23/0x24 keep emitting requests).
             bool skipUi=false;
             bool portuguese=false;
             std::string savePath, endPath;
@@ -1266,23 +1266,23 @@ int main(int argc, char** argv) {
                 else if(arg=="--click" && i+1<argc) {
                     const std::string v=argv[++i];
                     const size_t comma=v.find(',');
-                    if(comma==std::string::npos) throw std::runtime_error("--click exige X,Y");
+                    if(comma==std::string::npos) throw std::runtime_error("--click requires X,Y");
                     clicks.emplace_back(std::stoi(v.substr(0,comma)), std::stoi(v.substr(comma+1)));
                 }
-                else throw std::runtime_error("opção desconhecida no --flow: "+arg);
+                else throw std::runtime_error("unknown option in --flow: "+arg);
             }
-            // --save-end sozinho é válido: o END é arquivo independente
-            // do SAVE no original (FUN_00409e00/FUN_00409f70).
+            //--save-end on its own is valid: END is a file independent
+            // of SAVE in the original (FUN_00409e00/FUN_00409f70).
             if(restoreSlot>=0 && savePath.empty())
-                throw std::runtime_error("--restore-slot exige --save-file");
+                throw std::runtime_error("--restore-slot requires --save-file");
             if(loadSlot>=0 && savePath.empty())
-                throw std::runtime_error("--load-slot exige --save-file");
+                throw std::runtime_error("--load-slot requires --save-file");
             if(loadSlot>=0 && restoreSlot>=0)
-                throw std::runtime_error("--load-slot e --restore-slot são exclusivos");
+                throw std::runtime_error("--load-slot and --restore-slot are mutually exclusive");
             if(uiTrace && skipUi)
-                throw std::runtime_error("--ui-trace/--input não combinam com --skip-ui (sem avanço cego)");
+                throw std::runtime_error("--ui-trace/--input do not combine with --skip-ui (no blind advance)");
             if(uiTrace && !clicks.empty())
-                throw std::runtime_error("--click legado não combina com --input-file/--input");
+                throw std::runtime_error("legacy --click does not combine with --input-file/--input");
             ScriptVM::MemberLoader loader;
             std::string initialMember;
             if(fromArchive) {
@@ -1292,13 +1292,13 @@ int main(int argc, char** argv) {
                     initialMember=memberArg.substr(0,memberArg.size()-4);
                 else
                     initialMember=memberArg;
-                // Nomes nos scripts não têm extensão; o archive guarda
-                // "NOME.DAT". Tenta com a extensão e, por segurança, sem ela.
+                // Names in scripts have no extension; the archive stores
+                // "NAME.DAT". Tries with the extension and, for safety, without it.
                 loader=[archivePath](const std::string& name) -> std::optional<DatScript> {
                     for(const std::string& candidate : {name+".DAT", name}) {
                         try {
                             return readDatScript(archivePath,candidate);
-                        } catch(const std::exception&) { /* tenta o próximo candidato */ }
+                        } catch(const std::exception&) { /* try the next candidate */ }
                     }
                     return std::nullopt;
                 };
@@ -1307,7 +1307,7 @@ int main(int argc, char** argv) {
         }
         else if (argc == 3 || argc == 5) {
             size_t event=std::stoul(argc==5 ? argv[4] : argv[2]);
-            if(event>=s.anchors.size()) throw std::runtime_error("índice de evento fora da tabela de âncoras");
+            if(event>=s.anchors.size()) throw std::runtime_error("event index outside the anchor table");
             dumpEvent(s,event);
         } else for(size_t i=0; i<s.anchors.size(); ++i) dumpEvent(s,i);
     } catch (const std::exception& e) { std::cerr << e.what() << "\n"; return 1; }

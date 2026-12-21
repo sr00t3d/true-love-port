@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Anexa o payload TLPL1 ao fim de um .exe do conversor/atualizador.
+"""Appends the TLPL1 payload to the end of a converter/updater .exe.
 
-Uso: montar_payload.py <exe> <prefixo>=<pasta-ou-arquivo> [...]
-Cada arquivo entra como <prefixo>/<caminho-relativo>. O payload so
-traz engine, templates e ferramentas do port — nunca arquivo do
-jogo original (DATE/DATG/MRS/MIDI/EFF/SAVE/END sao recusados).
+Usage: montar_payload.py <exe> <prefix>=<folder-or-file> [...]
+Each file is stored as <prefix>/<relative-path>. The payload only
+carries the port engine, templates and tools — never original game
+files (DATE/DATG/MRS/MIDI/EFF/SAVE/END are refused).
 """
 import os
 import struct
@@ -25,7 +25,7 @@ def coletar(prefixo, caminho):
                 itens.append((f"{prefixo}/{rel}", full))
     for nome, _full in itens:
         if os.path.basename(nome) in PROIBIDOS:
-            raise SystemExit(f"RECUSADO: arquivo do jogo no payload: {nome}")
+            raise SystemExit(f"REFUSED: game file in payload: {nome}")
     return itens
 
 
@@ -47,7 +47,7 @@ def main():
             print(f"  payload: {nome} ({len(dados)} bytes)")
         f.write(struct.pack("<Q", offset))
         f.write(b"TLPL1END")
-    print(f"{exe}: payload com {len(itens)} itens a partir de {offset}")
+    print(f"{exe}: payload with {len(itens)} items starting at {offset}")
 
 
 if __name__ == "__main__":

@@ -1,28 +1,28 @@
 #!/usr/bin/env python3
-"""Gera fixtures sintéticas para testar a troca multi-membro (0x50/0x51/0x52/0x92).
+"""Generate synthetic fixtures to test multi-member switching (0x50/0x51/0x52/0x92).
 
-Gera linux_port/tests/ctx_archive, um container no formato DATE com membros
-mínimos escritos à mão. Cada membro tem um único evento (âncora 0) e usa só
-opcodes já implementados pela ScriptVM, para isolar o teste na troca de
-contexto. Nenhum byte 0x1A aparece no bytecode (é o terminador de registro).
+Generates linux_port/tests/ctx_archive, a DATE-format container with minimal
+hand-written members. Each member has a single event (anchor 0) and uses only
+opcodes already implemented by ScriptVM, to isolate the test on context
+switching. No 0x1A byte appears in the bytecode (it is the record terminator).
 
-Membros:
+Members:
   MAIN.DAT   SET_FLAG[1]=7; 0x52 ALT; SET_FLAG[2]=9; FF
-             (A -> B -> A; o retorno deve executar o SET_FLAG[2])
+             (A -> B -> A; the return must execute SET_FLAG[2])
   ALT.DAT    SET_FLAG[3]=5; 0x52 ALT2; SET_FLAG[4]=6; 0x92; FF
-             (aninhamento A -> B -> C -> B -> A)
+             (nesting A -> B -> C -> B -> A)
   ALT2.DAT   SET_FLAG[5]=3; 0x92; FF
   ALT3.DAT   SET_FLAG[6]=2; 0x91; FF
-             (0x91 com a pilha CALL vazia: prova que 0x50/0x51 a limparam)
+             (0x91 with an empty CALL stack: proves 0x50/0x51 cleared it)
   NOPE.DAT   SET_FLAG[1]=1; 0x52 MISSING; FF
-             (membro ausente: o loader original retorna 0 -> fim de script)
+             (missing member: the original loader returns 0 -> end of script)
   ORPHAN.DAT 0x92; FF
-             (0x92 sem 0x52 anterior: erro explícito, sem salto para PC velho)
+             (0x92 with no preceding 0x52: explicit error, no jump to a stale PC)
   RESET.DAT  0x50 ALT3; FF
   RESET51.DAT 0x51 ALT3; FF
 
-Uso: python3 tools/make_ctx_fixtures.py
-Saída: tests/ctx_archive
+Usage: python3 tools/make_ctx_fixtures.py
+Output: tests/ctx_archive
 """
 import os
 import struct
@@ -32,10 +32,10 @@ OUT = os.path.join(HERE, "..", "tests", "ctx_archive")
 
 
 def make_member(bytecode):
-    """Monta um .DAT mínimo: base, 1 âncora (0), 'ver 1.17', 1 registro plain."""
+    """Build a minimal .DAT: base, 1 anchor (0), 'ver 1.17', 1 plain record."""
     anchors = [0]
     base = 2 + (len(anchors) + 1) * 2 + 8
-    assert 0x1A not in bytecode, "bytecode contém 0x1A (terminador de registro)"
+    assert 0x1A not in bytecode, "bytecode contains 0x1A (record terminator)"
     out = struct.pack(">H", base)
     for a in anchors:
         out += struct.pack(">H", a)
@@ -47,9 +47,9 @@ def make_member(bytecode):
 
 
 def make_archive(members, path):
-    """members: lista de (nome, bytes). Container DATE: TOC u16LE + entradas."""
-    # Container real: [nome12][u32LE start absoluto] + sentinela sem
-    # nome em EOF (correção, relatorio §18).
+    """members: list of (name, bytes). DATE container: u16LE TOC + entries."""
+    # Real container: [name12][u32LE absolute start] + nameless
+    # sentinel at EOF (correction, report §18).
     toc_size = 16 * (len(members) + 1)
     data_start = 2 + toc_size
     toc = b""
@@ -77,17 +77,17 @@ MEMBERS = [
         0x4D, 0x02, 0x03, 0x05,                    # SET_FLAG FLAG[3]=5
         0x52, 0x06, 0x41, 0x4C, 0x54, 0x32, 0, 0,  # 0x52 "ALT2"
         0x4D, 0x02, 0x04, 0x06,                    # SET_FLAG FLAG[4]=6
-        0x92, 0x00,                                # 0x92 retorna a MAIN
+        0x92, 0x00,                                # 0x92 returns to MAIN
         0xFF,
     ]))),
     ("ALT2.DAT", make_member(bytes([
         0x4D, 0x02, 0x05, 0x03,  # SET_FLAG FLAG[5]=3
-        0x92, 0x00,              # 0x92 retorna a ALT
+        0x92, 0x00,              # 0x92 returns to ALT
         0xFF,
     ]))),
     ("ALT3.DAT", make_member(bytes([
         0x4D, 0x02, 0x06, 0x02,  # SET_FLAG FLAG[6]=2
-        0x91, 0x00,              # 0x91 com pilha CALL vazia -> erro
+        0x91, 0x00,              # 0x91 with empty CALL stack -> error
         0xFF,
     ]))),
     ("NOPE.DAT", make_member(bytes([
@@ -97,7 +97,7 @@ MEMBERS = [
         0xFF,
     ]))),
     ("ORPHAN.DAT", make_member(bytes([
-        0x92, 0x00,  # 0x92 sem contexto salvo -> erro
+        0x92, 0x00,  # 0x92 with no saved context -> error
         0xFF,
     ]))),
     ("RESET.DAT", make_member(bytes([
@@ -108,8 +108,8 @@ MEMBERS = [
         0x51, 0x06, 0x41, 0x4C, 0x54, 0x33, 0, 0,  # 0x51 "ALT3"
         0xFF,
     ]))),
-    # Nametable crua (95 97 + rótulos ROR-2) e um membro que tenta trocar para
-    # ela: o loader aceita os bytes, mas não é script executável.
+    # Raw nametable (95 97 + ROR-2 labels) and a member that tries to switch
+    # to it: the loader accepts the bytes, but it is not an executable script.
     ("NAME.DAT", bytes([0x95, 0x97]) + b"\x00\x00"),
     ("NOLOAD.DAT", make_member(bytes([
         0x52, 0x06, 0x4E, 0x41, 0x4D, 0x45, 0, 0,  # 0x52 "NAME"
@@ -119,11 +119,11 @@ MEMBERS = [
 
 if __name__ == "__main__":
     path = make_archive(MEMBERS, OUT)
-    print("gerado:", path, os.path.getsize(path), "bytes, membros:",
+    print("generated:", path, os.path.getsize(path), "bytes, members:",
           ", ".join(n for n, _ in MEMBERS))
-    # O membro MAIN também como arquivo .DAT solto, para testar o comportamento
-    # sem carregador (ContextChange, como antes).
+    # The MAIN member also as a loose .DAT file, to test the behavior
+    # without a loader (ContextChange, as before).
     raw = os.path.join(HERE, "..", "tests", "ctx_main.dat")
     with open(raw, "wb") as f:
         f.write(dict(MEMBERS)["MAIN.DAT"])
-    print("gerado:", raw)
+    print("generated:", raw)

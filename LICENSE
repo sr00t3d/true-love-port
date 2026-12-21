@@ -22,25 +22,25 @@ SOFTWARE.
 
 ---
 
-Escopo / Scope
+Scope
 
-Esta licença MIT vale para o código-fonte deste port contido neste
-pacote (VM, serviços, aplicativo, inspetor, ferramentas, testes e
-fixtures sintéticas). Ela NÃO concede nenhum direito sobre o jogo
-original True Love nem sobre seus arquivos, imagens, música, texto
-ou qualquer outro material: nenhum arquivo do jogo acompanha este
-pacote, e os arquivos do jogo devem ser fornecidos pelo usuário a
-partir da sua própria cópia legítima. Os direitos sobre o jogo
-original pertencem aos seus respectivos detentores, e este projeto
-não é afiliado a eles. A tradução PT-BR própria incluída em
-lang/pt-br-propria/ também NÃO
-está sob esta MIT: é obra derivada do texto original, cujos
-direitos pertencem aos detentores; detalhes em NOTICE.
+This MIT license applies to the source code of this port contained
+in this package (VM, services, application, inspector, tools, tests
+and synthetic fixtures). It does NOT grant any rights over the
+original game True Love or over its files, images, music, text
+or any other material: no game file accompanies this
+package, and the game files must be supplied by the user from
+their own legitimate copy. The rights over the original game
+belong to their respective holders, and this project
+is not affiliated with them. The port's own PT-BR translation
+included in lang/pt-br-propria/ is also NOT
+under this MIT license: it is a derivative work of the original
+text, whose rights belong to the holders; details in NOTICE.
 
-Dependências de terceiros mantêm suas próprias licenças, não
-afetadas pela MIT acima: SDL2 e SDL2_mixer (zlib), glifos
-Open Sans Condensed SemiBold embutidos (SIL OFL 1.1), libfluidsynth
-opcional
-(LGPL-2.1-or-later, ligação dinâmica) e soundfont FluidR3 GM
-opcional do sistema (MIT, não incluída). Textos e detalhes em
-NOTICE e THIRD_PARTY/.
+Third-party dependencies keep their own licenses, unaffected
+by the MIT license above: SDL2 and SDL2_mixer (zlib), embedded
+Open Sans Condensed SemiBold glyphs (SIL OFL 1.1), optional
+libfluidsynth
+(LGPL-2.1-or-later, dynamic linking) and the optional system
+FluidR3 GM soundfont (MIT, not included). Texts and details in
+NOTICE and THIRD_PARTY/.

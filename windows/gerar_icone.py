@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""Icone .ico multi-tamanho do TrueLove.exe a partir da arte do titulo.
+"""Multi-size .ico icon for TrueLove.exe from the title art.
 
-Mesma fonte e mesma limpeza dos consoles (ps4/art/gerar_arte_jogo.py):
-captura real da tela de titulo (title_splash.png + rodape de
-title_menu.png), logo inteiro sobre o branco do jogo, moldura rosa.
-A arte do jogo mesmo e usada no icone do pacote/repo privado;
-risco de direito autoral declarado no README. Nada publico.
+Same source and same cleanup as the consoles
+(ps4/art/gerar_arte_jogo.py): a real capture of the title screen
+(title_splash.png + footer from title_menu.png), the whole logo
+over the game's white, pink frame. The game art itself is used in
+the icon of the private package/repo; copyright risk declared in
+the README. Nothing public.
 
-Uso: python3 gerar_icone.py [saida.ico]
-Padrao: truelove.ico ao lado deste script. Requer Pillow.
+Usage: python3 gerar_icone.py [output.ico]
+Default: truelove.ico next to this script. Requires Pillow.
 """
 import os
 import sys
@@ -30,7 +31,7 @@ def clean_splash():
 
 
 def icon_image(splash):
-    """512x512: logo True Love inteiro, como o icon0 do PS4."""
+    """512x512: the whole True Love logo, like the PS4 icon0."""
     logo = splash.crop((0, 48, 640, 262))  # 640x214
     img = Image.new("RGB", (640, 640), (255, 255, 255))
     img.paste(logo, (0, 213))
@@ -46,5 +47,5 @@ if __name__ == "__main__":
     sizes = [(16, 16), (24, 24), (32, 32), (48, 48), (64, 64),
              (128, 128), (256, 256)]
     img.save(out, format="ICO", sizes=sizes)
-    print(out, os.path.getsize(out), "bytes, tamanhos",
+    print(out, os.path.getsize(out), "bytes, sizes",
           [s[0] for s in sizes])

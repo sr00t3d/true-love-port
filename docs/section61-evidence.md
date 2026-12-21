@@ -1,16 +1,16 @@
 
-## Secao 61 (0.1.31)
+## Section 61 (0.1.31)
 
-- Sem mudanca de codigo/bump; prova dos limites que faltavam.
-- Final bom de romance fechado jogando: rota Normal, agenda
-  slot2/slot3 PRAZER, escolhas positivas, sem presente, 1.166
-  inputs ate 30/set; Misako Sayama VAR35=90/VAR36=-70/bit71
-  (limiar >=80/<20) aceitou, epilogo + ENDING creditos +
-  retorno ao TITLE. Mikae 70/-30 sem bit24 rejeitou na mesma
-  rota. Capturas confissao/creditos/titulo na VM em
+- No code change/bump; proof of the limits that were still missing.
+- Good romance ending closed by playing: Normal route, schedule
+  slot2/slot3 PRAZER, positive choices, no gift, 1,166
+  inputs up to Sep 30; Misako Sayama VAR35=90/VAR36=-70/bit71
+  (threshold >=80/<20) accepted, epilogue + ENDING credits +
+  return to TITLE. Mikae 70/-30 without bit24 rejected on the same
+  route. Confession/credits/title captures on the VM in
   ~/workspace/truelove_limites/final_misako/.
-- NOITE e MEIA-NOITE PT-BR capturados em dia 1 completo no
-  app headless (slot da noite MAIN 0x4798; fim do dia
-  0x7477), conferidos visualmente: noite_ptbr.png e
-  meia_noite_ptbr.png na VM. Fecha a prova por atlas da
-  secao 58.
+- NOITE and MEIA-NOITE in PT-BR captured over a full day 1 in the
+  headless app (night slot MAIN 0x4798; end of day
+  0x7477), checked visually: noite_ptbr.png and
+  meia_noite_ptbr.png on the VM. This closes the atlas proof from
+  section 58.

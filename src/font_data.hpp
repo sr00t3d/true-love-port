@@ -1,26 +1,26 @@
-// Fonte bitmap embutida do renderizador (Fase H, variante D).
+// Renderer's embedded bitmap font (Phase H, variant D).
 //
-// Proveniencia: glifos ASCII 32..126 rasterizados a partir
-// de Open Sans Condensed SemiBold (licenca SIL Open Font License 1.1,
-// arquivo do sistema /usr/share/fonts/TTF/OpenSans-CondensedSemiBold.ttf)
-// em 19 px, limiar de cobertura >= 50%, caixa fixa de 16x20 px por glifo
-// (baseline na linha 14, 1 px acima da B para o descendente caber).
-// Historico: Regular 17 fiel as metricas (relatorio secao 35) tinha
-// traco fino; SemiBold 16 (secao 36) manteve a paginacao com traco
-// grosso; a D maior foi testada sabendo que o dialogo reflui
-// (abertura 25 palavras/pagina contra 29; linhas 519/528 px contra
-// caixa util de 479 px) e que textos fixos (opcoes do tipo, agenda,
-// nome) cabem medidos. Caixa-alta 15 px, x 12 px. Glifos desenhados
-// 1:1, avanco proporcional real, sem escala. Reversao para a B:
-// restaurar font_data.hpp do backup pre-fonte-d e rebuildar.
-// Aproximacao honesta: a fonte exata do mapper do Windows 95 nao e
-// reproduzivel; [0xc] da mini-ISA e 16 (altura da linha) e o avanco de
-// espaco e [0xc]/2 = 8 px pela formula do pseudo FUN_00407bc0 (o avanco
-// do espaco nesta tabela so vale para textWidth de runs imediatos).
+// Provenance: ASCII glyphs 32..126 rasterized from
+// Open Sans Condensed SemiBold (SIL Open Font License 1.1 license,
+// system file /usr/share/fonts/TTF/OpenSans-CondensedSemiBold.ttf)
+// at 19 px, coverage threshold >= 50%, fixed 16x20 px box per glyph
+// (baseline on row 14, 1 px above B so the descender fits).
+// History: Regular 17, faithful to the metrics (report section 35), had a
+// thin stroke; SemiBold 16 (section 36) kept the pagination with a thick
+// stroke; the larger D was tested knowing the dialogue reflows
+// (opening 25 words/page vs 29; lines 519/528 px vs a
+// usable box of 479 px) and that fixed texts (type options, schedule,
+// name) fit as measured. Cap height 15 px, x 12 px. Glyphs drawn
+// 1:1, real proportional advance, no scaling. To revert to B:
+// restore font_data.hpp from the pre-font-D backup and rebuild.
+// Honest approximation: the exact Windows 95 mapper font is not
+// reproducible; the mini-ISA [0xc] is 16 (line height) and the space
+// advance is [0xc]/2 = 8 px by the pseudo FUN_00407bc0 formula (the space
+// advance in this table only applies to textWidth of immediate runs).
 #pragma once
 #include <array>
 #include <cstdint>
-inline constexpr int kFontHeight = 16;      // [0xc] modelado
+inline constexpr int kFontHeight = 16;      // modeled [0xc]
 inline constexpr int kFontGlyphW = 16;
 inline constexpr int kFontGlyphH = 20;
 
@@ -130,15 +130,15 @@ inline constexpr std::array<std::array<uint16_t, 20>, 95> kFontGlyphs = {{
     {0x0000,0x0000,0x0000,0x0000,0x0000,0x3000,0x7f00,0x0f00,0x0000,0x0000,0x0000,0x0000,0x0000,0x0000,0x0000,0x0000,0x0000,0x0000,0x0000,0x0000},
 }};
 
-// Latin-1 160..255 (traducao PT-BR, relatorio secao 46): mesma
-// rasterizacao da fonte D (SemiBold 19 px, limiar >= 50%,
-// offset (0,-7) reproduz os 95 glifos ASCII byte a byte).
-// Celula de 24 linhas com topo em y=-4: o acento de maiuscula
-// (A com agudo, E com agudo...) fica acima da caixa-alta sem
-// deslocar a baseline nem cortar o acento. Avanco =
-// round(getlength) como na tabela ASCII.
+// Latin-1 160..255 (PT-BR translation, report section 46): same
+// rasterization as font D (SemiBold 19 px, threshold >= 50%,
+// offset (0,-7) reproduces the 95 ASCII glyphs byte for byte).
+// 24-row cell with its top at y=-4: the uppercase accent
+// (A with acute, E with acute...) sits above the cap height without
+// shifting the baseline or clipping the accent. Advance =
+// round(getlength) as in the ASCII table.
 inline constexpr int kFontLatin1First = 160;
-inline constexpr int kFontLatin1Top = -4;  // linha 0 = cy-4
+inline constexpr int kFontLatin1Top = -4;  // row 0 = cy-4
 inline constexpr int kFontLatin1GlyphH = 24;
 inline constexpr std::array<uint8_t, 96> kFontLatin1Advance = {
     3,5,9,8,10,8,8,7,10,16,6,9,9,6,16,9,

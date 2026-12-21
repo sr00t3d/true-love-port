@@ -1,5 +1,5 @@
-// Implementação do RenderService (Fase H). Ver render_service.hpp para
-// o que é semântica provada e o que é modelo.
+// RenderService implementation (Phase H). See render_service.hpp for
+// what is proven semantics and what is model.
 #include "render_service.hpp"
 
 #include <algorithm>
@@ -16,34 +16,34 @@ namespace {
 
 std::string num(int v) { return std::to_string(v); }
 
-// Texto é branco (diálogo sobre fundo preto no original vivo; a cor
-// exata do GDI é PALETTEINDEX do WINCTX, docs/pixel_compare.md).
-// Cor de índice para retângulos/fill: RenderService::indexColor,
-// resolvida na paleta global corrente (último sprite MRS).
+// Text is white (dialog over black background in the live original; the exact
+// GDI color is the WINCTX PALETTEINDEX, docs/pixel_compare.md).
+// Index color for rectangles/fill: RenderService::indexColor,
+// resolved in the current global palette (last MRS sprite).
 const Rgba kTextColor{255, 255, 255, 255};
-// Protagonista (mini-ISA 0x04 id 0): amarelo quente legivel sobre
-// o preto da caixa, distinto do branco de NPC/narracao.
+// Protagonist (mini-ISA 0x04 id 0): warm yellow readable on
+// the box's black, distinct from the white of NPC/narration.
 const Rgba kProtagonistColor{255, 214, 120, 255};
-// Espaco de exibicao: a formula antiga [0xc]/2=8 px era da metrica
-// estreita original; com a fonte D (avanco medio ~8 px/letra e
-// espaco da tabela de 3 px) 8 px abria buracos entre palavras e
-// antes de virgula. 4 px mantem separacao sem estourar a caixa.
+// Display space: the old formula [0xc]/2=8 px was from the original
+// narrow metric; with font D (average advance ~8 px/letter and
+// 3 px table space) 8 px opened holes between words and
+// before commas. 4 px keeps separation without overflowing the box.
 constexpr int kSpaceAdvance = 4;
 
 bool isLetterByte(unsigned char c) {
     return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c >= 192;
 }
-// Normalizacao so de exibicao (script/traducao intactos): pontuacao
-// colada na palavra seguinte ganha um espaco ("Mentiroso!Voce",
-// "agora!Bem,nos", "natacao,acho" da traducao). Nao mexe em
-// reticencias, decimal, repeticao de !/? nem aspas de fechamento.
-// Traducao SekaiVN (bytes provados no Datebr): apostrofo apos vogal
-// substitui acento agudo em formas fechadas (e'=e-acute, so'=so-acute,
-// pe'=pe-acute...), muitas vezes colado na palavra seguinte
-// ("pe'para", "e'tao"). Dicionario fechado auditado no corpus:
-// fora dele o apostrofo e aspas/nome ("Sonoko'", "Final VII'") e
-// fica. Palavras coladas sem pontuacao so as auditadas uma a uma
-// ("queroso-acute", "oque" x146); o resto seria chute.
+// Display-only normalization (script/translation untouched): punctuation
+// glued to the next word gets a space ("Mentiroso!Voce",
+// "agora!Bem,nos", "natacao,acho" from the translation). Does not touch
+// ellipses, decimals, repeated !/? or closing quotes.
+// SekaiVN translation (bytes proven in Datebr): an apostrophe after a vowel
+// replaces the acute accent in closed forms (e'=e-acute, so'=so-acute,
+// pe'=pe-acute...), often glued to the next word
+// ("pe'para", "e'tao"). Closed dictionary audited in the corpus:
+// outside it the apostrophe is quotes/name ("Sonoko'", "Final VII'") and
+// stays. Glued words without punctuation only the ones audited one by one
+// ("queroso-acute", "oque" x146); the rest would be guessing.
 std::string normalizePortugueseWord(const std::string& word) {
     static const struct { const char* from; const char* to; } kAccent[] = {
         {"e", "\xe9"}, {"E", "\xc9"}, {"so", "s\xf3"}, {"So", "S\xf3"},
@@ -68,8 +68,8 @@ std::string normalizePortugueseWord(const std::string& word) {
         {"derrepente", "de repente"}, {"voute", "vou te"},
         {"quete", "que te"}, {"queo", "que o"}, {"todavez", "toda vez"},
     };
-    // Subpalavras separadas por pontuacao ("OK,Oque"): cada uma
-    // passa pelo dicionario, separadores ficam.
+    // Subwords separated by punctuation ("OK,Oque"): each one
+    // goes through the dictionary, separators stay.
     std::string out;
     size_t i = 0;
     while (i < word.size()) {
@@ -113,7 +113,7 @@ std::string normalizeWord(const std::string& word, bool portuguese = false) {
         if ((c == ',' || c == '.' || c == '!' || c == '?' || c == ';' ||
              c == ':') && i + 1 < base.size() &&
             isLetterByte(base[i + 1])) {
-            // Decimal/abreviatura numerica nao e frase nova.
+            // Decimal/numeric abbreviation is not a new sentence.
             if (c == '.' && i > 0 && base[i - 1] >= '0' && base[i - 1] <= '9')
                 continue;
             out.push_back(' ');
@@ -129,19 +129,19 @@ bool startsWithPunctuation(const std::string& word) {
 }
 
 
-// ---- Camada de texto completo pt-br (secao 66) ----
-// Os 229 corpos encurtados por capacidade da traducao propria
-// (secao 55) sao substituidos so na exibicao: chave membro+pc da
-// instrucao e conferencia do texto encurtado esperado byte a byte.
-// A VM, o script e o SAVE nunca veem a camada (o SAVE guarda PCs
-// absolutos; expandir o arquivo quebraria save entre idiomas).
-// Tokens nao-texto (falante 0x04, controles, placeholders
-// 0x09/0x0a/0x0c) sao copiados verbatim do corpo corrente; so o
-// conteudo dos segmentos FF..00 muda. Qualquer divergencia
-// (ingles/alemao/SekaiVN, placeholder fora de ordem, grupo de
-// segmentos inesperado) desliga a substituicao naquele corpo.
+//---- Full pt-br text layer (section 66) ----
+// The 229 bodies shortened for capacity in the in-house translation
+// (section 55) are replaced only on display: key member+pc of the
+// instruction and a byte-for-byte check of the expected shortened text.
+// The VM, script and SAVE never see the layer (SAVE stores absolute
+// PCs; expanding the file would break saves across languages).
+// Non-text tokens (speaker 0x04, controls, placeholders
+// 0x09/0x0a/0x0c) are copied verbatim from the current body; only the
+// content of the FF..00 segments changes. Any divergence
+// (English/German/SekaiVN, out-of-order placeholder, unexpected segment
+// group) disables the replacement in that body.
 struct PtbrTok {
-    int kind;  // 0 segmento, 1 placeholder, 2 outro (verbatim)
+    int kind;  // 0 segment, 1 placeholder, 2 other (verbatim)
     std::vector<uint8_t> bytes;
     std::string seg;
 };
@@ -209,7 +209,7 @@ bool substitutePtbrFull(const std::string& member, size_t pc,
         }
     }
     if (plain != entry->expected) return false;
-    // Trechos da versao completa entre placeholders, na ordem.
+    // Stretches of the full version between placeholders, in order.
     const std::string full = entry->full;
     std::vector<std::string> runs;
     std::vector<std::string> fullPh;
@@ -225,9 +225,9 @@ bool substitutePtbrFull(const std::string& member, size_t pc,
     }
     runs.push_back(full.substr(pos));
     if (fullPh != bodyPh) return false;
-    // Grupos de segmentos separados por placeholders: nos 229
-    // corpos cada grupo tem no maximo 1 segmento (medido na
-    // geracao); grupo maior desliga a camada por seguranca.
+    // Segment groups separated by placeholders: in the 229
+    // bodies each group has at most 1 segment (measured at
+    // generation); a larger group disables the layer for safety.
     std::vector<std::vector<size_t>> groups(1);
     for (size_t k = 0; k < toks.size(); ++k) {
         if (toks[k].kind == 0) groups.back().push_back(k);
@@ -298,9 +298,9 @@ int fxPhaseCount(int p, int q) {
 }
 
 namespace {
-// Blocos interlaçados dos steppers 0x14/0x15/0x18/0x19 (e, com
-// bound=size/2, 0x16/0x17/0x1a/0x1b): bloco k começa em
-// k*p + phase*q, intervalo inclusivo de q+1 índices.
+// Interlaced blocks of steppers 0x14/0x15/0x18/0x19 (and, with
+// bound=size/2, 0x16/0x17/0x1a/0x1b): block k starts at
+// k*p + phase*q, inclusive interval of q+1 indices.
 template <typename F>
 void fxBlocks(int size, int p, int q, int phase, F&& emit) {
     if (p < 1 || q < 1 || size < 0) return;
@@ -318,21 +318,21 @@ std::vector<int> fxPhaseRows(int sub, int h, int p, int q, int phase,
     if (h <= 0 || phase < 0) return rows;
     switch (sub) {
         case 1: {
-            // 0x410e00: 9 ticks; tick<8 copia linhas phase, phase+8,
-            // ... < h (interlace mod 8); tick 8 só invalida/conclui.
+            // 0x410e00: 9 ticks; tick<8 copies rows phase, phase+8,
+            // ... < h (mod 8 interlace); tick 8 only invalidates/completes.
             if (phase >= 8) return rows;
             for (int r = phase; r < h; r += 8) rows.push_back(r);
             return rows;
         }
         case 0x14: {
-            // 0x410f70: linhas de cima p/ baixo, bound idx<srcY+h.
+            // 0x410f70: rows top to bottom, bound idx<srcY+h.
             fxBlocks(h, p, q, phase, [&](int idx) {
                 if (idx < srcY + h) rows.push_back(idx);
             });
             return rows;
         }
         case 0x15: {
-            // 0x411190: espelho de baixo p/ cima, linha srcY+h-1-idx.
+            // 0x411190: bottom-to-top mirror, row srcY+h-1-idx.
             fxBlocks(h, p, q, phase, [&](int idx) {
                 if (idx < srcY + h) rows.push_back(srcY + h - 1 - idx);
             });
@@ -340,7 +340,7 @@ std::vector<int> fxPhaseRows(int sub, int h, int p, int q, int phase,
         }
         case 0x16:
         case 0x17: {
-            // 0x4113c0 bordas->centro / 0x411670 centro->bordas.
+            // 0x4113c0 edges->center / 0x411670 center->edges.
             if (p < 1 || q < 1) return rows;
             const int bound = h / 2;
             for (int base = phase * q; base < bound; base += p) {
@@ -359,9 +359,9 @@ std::vector<int> fxPhaseRows(int sub, int h, int p, int q, int phase,
             return rows;
         }
         case 0x1c: {
-            // 0x412290 progressivo: fase tem phase+1 blocos, bloco k
-            // em [k*p+phase*q, +q) exclusivo; copia idx<h e
-            // idx<=srcY+h. Total de fases em fxPhaseTotal.
+            // 0x412290 progressive: phase has phase+1 blocks, block k
+            // at [k*p+phase*q, +q) exclusive; copies idx<h and
+            // idx<=srcY+h. Total phases in fxPhaseTotal.
             if (p < 1 || q < 1) return rows;
             for (int k = 0; k <= phase; ++k) {
                 const int start = k * p + phase * q;
@@ -371,9 +371,9 @@ std::vector<int> fxPhaseRows(int sub, int h, int p, int q, int phase,
             return rows;
         }
         case 0x1e: {
-            // 0x4124d0 síncrono: todas as fases num tick, fase k
-            // cobre idx em [2*q*k, 2*q*k+q), linhas idx e
-            // srcY+h-1-idx, bound idx<srcY+h; p é ignorado.
+            // 0x4124d0 synchronous: all phases in one tick, phase k
+            // covers idx in [2*q*k, 2*q*k+q), rows idx and
+            // srcY+h-1-idx, bound idx<srcY+h; p is ignored.
             if (q < 1 || phase >= h / 2) return rows;
             for (int idx = 2 * q * phase; idx < 2 * q * phase + q; ++idx) {
                 if (idx >= srcY + h) continue;
@@ -393,14 +393,14 @@ std::vector<int> fxPhaseCols(int sub, int w, int p, int q, int phase,
     if (w <= 0 || phase < 0) return cols;
     switch (sub) {
         case 0x18: {
-            // 0x411910: colunas esq->dir, bound idx<srcX+w.
+            // 0x411910: columns left->right, bound idx<srcX+w.
             fxBlocks(w, p, q, phase, [&](int idx) {
                 if (idx < srcX + w) cols.push_back(idx);
             });
             return cols;
         }
         case 0x19: {
-            // 0x411b20: dir->esq, coluna srcX+w-1-idx.
+            // 0x411b20: right->left, column srcX+w-1-idx.
             fxBlocks(w, p, q, phase, [&](int idx) {
                 if (idx < srcX + w) cols.push_back(srcX + w - 1 - idx);
             });
@@ -408,7 +408,7 @@ std::vector<int> fxPhaseCols(int sub, int w, int p, int q, int phase,
         }
         case 0x1a:
         case 0x1b: {
-            // 0x411d40 bordas->centro / 0x411ff0 centro->bordas.
+            // 0x411d40 edges->center / 0x411ff0 center->edges.
             if (p < 1 || q < 1) return cols;
             const int bound = w / 2;
             fxBlocks(bound, p, q, phase, [&](int idx) {
@@ -424,7 +424,7 @@ std::vector<int> fxPhaseCols(int sub, int w, int p, int q, int phase,
             return cols;
         }
         case 0x1f: {
-            // 0x4127b0 síncrono, análogo colunar do 0x1e.
+            // 0x4127b0 synchronous, column analogue of 0x1e.
             if (q < 1 || phase >= w / 2) return cols;
             for (int idx = 2 * q * phase; idx < 2 * q * phase + q; ++idx) {
                 if (idx >= srcX + w) continue;
@@ -444,14 +444,14 @@ int fxPhaseTotal(int sub, int w, int h, int p, int q, int /*srcX*/,
         case 1: return 9;
         case 0x14: case 0x15: case 0x16: case 0x17:
         case 0x18: case 0x19: case 0x1a: case 0x1b:
-            if (p < 1 || q < 1) return 0;  // div0 no original
+            if (p < 1 || q < 1) return 0;  // div0 in the original
             return fxPhaseCount(p, q);
         case 0x1c:
             if (p < 1 || q < 1) return 0;
             return p / q + (srcY + h) / p - 1;
         case 0x1e: return q < 1 ? 1 : h / 2;
         case 0x1f: return q < 1 ? 1 : w / 2;
-        case 0x20: return -1;  // stepper ret: nunca conclui
+        case 0x20: return -1;  // ret stepper: never completes
         default: return 0;
     }
 }
@@ -501,7 +501,7 @@ std::shared_ptr<const MrsImage> RenderService::loadMrs(const std::string& name,
     const auto it = images_.find(name);
     if (it != images_.end()) return it->second;
     if (!mrs_) {
-        err = "sem container MRS ligado ao renderizador";
+        err = "no MRS container attached to the renderer";
         return nullptr;
     }
     auto result = mrs_->loadMrs(name);
@@ -539,19 +539,19 @@ void RenderService::invalidateAll() {
     if (mrs_) mrs_->invalidateAll();
 }
 
-// Largura de glifo: CreateFontA(16, largura 0, face=NULL,
-// FF_ROMAN|VARIABLE_PITCH) no original (0x401b94/0x402577); o mapper
-// escolhe fonte estreita — avanço médio medido no Wine ~6,9 px/caixa-
-// alta, caixa-alta 12 px (docs/pixel_compare.md seção 8). A fonte
-// embutida é condensada com métricas naturais próximas dessas medidas
-// (font_data.hpp); avanço é a largura proporcional real, SEM escala
-// horizontal sobre o glifo — a escala 13/20 anterior sobre a Liberation
-// Sans espremia os traços e fundia letras vizinhas no diálogo
-// (reportado jogando).
+// Glyph width: CreateFontA(16, width 0, face=NULL,
+// FF_ROMAN|VARIABLE_PITCH) in the original (0x401b94/0x402577); the mapper
+// chooses a narrow font — average advance measured in Wine ~6.9 px/uppercase,
+// uppercase 12 px (docs/pixel_compare.md section 8). The embedded
+// font is condensed with natural metrics close to those measures
+// (font_data.hpp); advance is the real proportional width, with NO horizontal
+// scale over the glyph — the previous 13/20 scale over Liberation
+// Sans squeezed the strokes and merged neighboring letters in dialog
+// (reported while playing).
 
 Rgba RenderService::indexColor(int index) const {
     if (index == 0) return {0, 0, 0, 255};
-    if (index == 0xf7) return {0, 0, 0, 0};  // marcador transparente
+    if (index == 0xf7) return {0, 0, 0, 0};  // transparent marker
     if (index >= 1 && index <= 247) {
         const PaletteTable pal = currentPalette();
         const auto& p = pal[size_t(index)];
@@ -561,16 +561,16 @@ Rgba RenderService::indexColor(int index) const {
         const auto& p = palette_[size_t(index)];
         return {p[0], p[1], p[2], 255};
     }
-    // Sem sprite carregado ainda: rampa determinística (modelo).
+    // No sprite loaded yet: deterministic ramp (model).
     const uint8_t v = uint8_t((index * 37) & 0xff);
     return {v, uint8_t((index * 91) & 0xff), uint8_t((index * 53) & 0xff), 255};
 }
 
 void RenderService::initPalette() {
-    // Paleta logica inicial provada (docs/pixel_compare.md §7):
-    // entradas 0..248 identidade R=G=B=indice, 249..255 tabela
-    // estatica. Bancos do script nascem zerados no modelo; o boot
-    // do MAIN escreve 1..15 e faz fade antes do titulo.
+    // Proven initial logical palette (docs/pixel_compare.md §7):
+    // entries 0..248 identity R=G=B=index, 249..255 static
+    // table. Script banks are born zeroed in the model; MAIN's boot
+    // writes 1..15 and fades before the title.
     for (int i = 0; i < 256; ++i) {
         const uint8_t v = uint8_t(i);
         paletteActive_[size_t(i)] = {v, v, v, 255};
@@ -587,8 +587,8 @@ void RenderService::initPalette() {
 }
 
 void RenderService::applyPaletteBank0() {
-    // 413430/413260 camada 0: AnimatePalette entradas 1..247 do
-    // banco +0xc1c. Entradas 0 e 248..255 ficam como estao.
+    // 413430/413260 layer 0: AnimatePalette entries 1..247 from
+    // bank +0xc1c. Entries 0 and 248..255 stay as they are.
     finishPaletteFade();
     for (int i = 1; i <= 247; ++i)
         paletteActive_[size_t(i)] = paletteBanks_[0][size_t(i)];
@@ -600,9 +600,9 @@ void RenderService::applyPaletteBank0() {
 }
 
 void RenderService::startPaletteFade(const PaletteTable& dest, int durMs) {
-    // Instaladores 4106f0/4107b0/410810: origem e a paleta ativa
-    // corrente (GetPaletteEntries 1..254), destino fica em
-    // +0x1c30 e o stepper 40f4f4 interpola 1..247 ate durMs.
+    // Installers 4106f0/4107b0/410810: source is the current active
+    // palette (GetPaletteEntries 1..254), destination stays at
+    // +0x1c30 and stepper 40f4f4 interpolates 1..247 until durMs.
     paletteOrigin_ = currentPalette();
     paletteDest_ = dest;
     paletteFadeActive_ = true;
@@ -611,7 +611,7 @@ void RenderService::startPaletteFade(const PaletteTable& dest, int durMs) {
         const auto& p = paletteDest_[size_t(i)];
         if (p[0] || p[1] || p[2]) { paletteBlack_ = false; break; }
     }
-    (void)durMs; // duracao vive em pending_.durMs
+    (void)durMs; // duration lives in pending_.durMs
 }
 
 void RenderService::finishPaletteFade() {
@@ -661,11 +661,11 @@ bool RenderService::drawFxSlice(const MrsFxRecord& rec, int step) {
     const Surface* surf = spriteSurface(fxName_, err);
     if (!surf || surf->w <= 0) return false;
     const int idx = ((step % 16) + 16) % 16;
-    // LUT[step] não é offset em pixels: é índice de célula de 8 px.
-    // O loader FUN_00402960 converte v em offset do bitmap com
-    // off=(v/(W/2))*W+(v%(W/2))*8. Em AG020A (240x64, fatia 80x64)
-    // v=0/10/20 são os três frames do rosto em x=0/80/160; tratar v
-    // como pixel deslocava a fatia 10/20 px e o rosto "dançava".
+    // LUT[step] is not a pixel offset: it is an 8 px cell index.
+    // Loader FUN_00402960 converts v to a bitmap offset with
+    // off=(v/(W/2))*W+(v%(W/2))*8. In AG020A (240x64, 80x64 slice)
+    // v=0/10/20 are the three face frames at x=0/80/160; treating v
+    // as a pixel shifted the slice 10/20 px and the face "danced".
     const int v = rec.lut[size_t(idx)];
     const int half = surf->w / 2;
     if (half <= 0) return false;
@@ -674,12 +674,12 @@ bool RenderService::drawFxSlice(const MrsFxRecord& rec, int step) {
     const int sy = slice / surf->w;
     const int sw = rec.wUnits * 8;
     const int sh = rec.h;
-    // O blit original (0x4108b0) escreve os índices da fatia na
-    // superfície 0 sem índice transparente: índice 0 é o contorno
-    // preto (marcador 0xf7 volta a 0, como na cópia de grupo).
-    // Pular alfa 0 aqui deixava a pálpebra da piscada sobre o olho
-    // ao reabrir: o contorno preto nunca voltava (olho "bugado"
-    // reportado, 132 px em AG020A).
+    // The original blit (0x4108b0) writes the slice indices onto
+    // surface 0 with no transparent index: index 0 is the black
+    // outline (0xf7 marker back to 0, as in the group copy).
+    // Skipping alpha 0 here left the blink eyelid over the eye
+    // on reopening: the black outline never came back ("bugged" eye
+    // reported, 132 px in AG020A).
     for (int row = 0; row < sh; ++row) {
         const int yy = sy + row, ty = rec.y + row;
         if (yy < 0 || yy >= fxImage_->height || ty < 0 || ty >= kGameH)
@@ -739,9 +739,9 @@ void RenderService::drawTextRun(const std::string& text, int& cx, int cy,
     };
     for (unsigned char c : text) {
         if (c >= kFontLatin1First) {
-            // Latin-1 (traducao PT-BR, secao 46): celula de 24
-            // linhas com topo em cy-4 para o acento de maiuscula
-            // caber sem deslocar a baseline.
+            // Latin-1 (PT-BR translation, section 46): 24-row
+            // cell with top at cy-4 so the uppercase accent
+            // fits without shifting the baseline.
             const auto& glyph = kFontLatin1Glyphs[c - kFontLatin1First];
             for (int row = 0; row < kFontLatin1GlyphH; ++row) {
                 const uint16_t bits = glyph[row];
@@ -767,9 +767,9 @@ void RenderService::drawTextRun(const std::string& text, int& cx, int cy,
         }
         const auto& glyph = kFontGlyphs[c - 32];
         const int advance = kFontAdvance[c - 32];
-        // Glifo desenhado 1:1 (sem escala horizontal): tinta pode
-        // passar 1 px do avanço em glifos como 'f'/'j', como no
-        // TextOutA proporcional do original.
+        // Glyph drawn 1:1 (no horizontal scale): ink may
+        // go 1 px past the advance on glyphs like 'f'/'j', as in the
+        // original's proportional TextOutA.
         for (int row = 0; row < kFontGlyphH; ++row) {
             const uint16_t bits = glyph[row];
             if (!bits) continue;
@@ -787,8 +787,8 @@ void RenderService::drawTextRun(const std::string& text, int& cx, int cy,
 
 void RenderService::drawLanguageSelector(
         const std::vector<std::string>& labels, int selected) {
-    // Tela do port, antes do boot da VM (seção 47): fundo escuro e
-    // painel simples, sem fingir ser tela do script original.
+    // Port screen, before the VM boots (section 47): dark background and
+    // simple panel, without pretending to be an original script screen.
     screen_.clear({18, 20, 28, 255});
     std::fill(screenIdx_.begin(), screenIdx_.end(), 255);
     screen_.fillRect(120, 28, 400, 344, {32, 36, 48, 255});
@@ -816,8 +816,8 @@ void RenderService::drawLanguageSelector(
     }
     centered("D-pad/setas escolhem - X/Enter confirma", 302,
              {168, 176, 192, 255});
-    // Credito discreto do port no rodape do seletor (sem tela de
-    // introducao separada, sem atrasar a abertura).
+    // Discreet port credit in the selector footer (no separate intro
+    // screen, no delaying the opening).
     centered("Linux port by Percio Castelo", 326,
              {140, 148, 168, 255});
     centered("github.com/sr00t3d/true-love-port", 346,
@@ -827,16 +827,16 @@ void RenderService::drawLanguageSelector(
 std::vector<std::string> RenderService::drawWinctx(
         const std::vector<uint8_t>& body, int cursorX, int cursorY,
         bool phone, const ScriptVM* vm) {
-    // Mini-ISA FUN_00407bc0 no que o pseudo prova. Cursor inicial: para
-    // 0x71 é (x, y-2) registado pela VM; para 0x70 o pseudo não fixa o
-    // cursor (vem do estado da janela), e o host passa o recuo da caixa
-    // de diálogo — modelo documentado. [0xc]=16 (font_data.hpp).
+    // FUN_00407bc0 mini-ISA in what the pseudo proves. Initial cursor: for
+    // 0x71 it is (x, y-2) registered by the VM; for 0x70 the pseudo does not fix the
+    // cursor (it comes from window state), and the host passes the dialog box
+    // indent — documented model. [0xc]=16 (font_data.hpp).
     std::vector<std::string> log;
     if (phone) pendingWinctxBody_.clear();
-    // Quem fala: pre-varredura do corpo. Com 0x04, o id decide
-    // (0=protagonista). Sem 0x04, continuacao de fala (aspas no
-    // texto) herda o falante anterior; narracao/prompt sem aspas
-    // volta ao branco. Pagina pendente herda sempre.
+    // Speaker: pre-scan of the body. With 0x04, the id decides
+    // (0=protagonist). Without 0x04, a speech continuation (quotes in the
+    // text) inherits the previous speaker; narration/prompt without quotes
+    // goes back to white. A pending page always inherits.
     {
         bool hasSpeaker = false;
         std::string plain;
@@ -870,8 +870,8 @@ std::vector<std::string> RenderService::drawWinctx(
         }
         keepSpeakerOnce_ = false;
     }
-    // Recorte: texto phone nao vaza da caixa de dialogo; escolha
-    // dentro da caixa nao vaza da moldura inferior.
+    // Clipping: phone text does not leak out of the dialog box; a choice
+    // inside the box does not leak out of the bottom frame.
     textClipX0_ = 0; textClipY0_ = 0;
     textClipX1_ = kGameW; textClipY1_ = kGameH;
     if (phone) {
@@ -880,10 +880,10 @@ std::vector<std::string> RenderService::drawWinctx(
     } else if (cursorY >= 320) {
         textClipX0_ = 16; textClipY0_ = 320;
         textClipX1_ = 512; textClipY1_ = 392;
-        // Escolhas tem passo de 16 px no script; a fonte D tem
-        // celula de 20 e o descendente invadia a linha seguinte.
-        // Compactar so a vertical da escolha (20->16) alinha as
-        // linhas sem mexer na area clicavel.
+        // Choices have a 16 px step in the script; font D has a
+        // 20 cell and the descender invaded the next line.
+        // Compacting only the choice's vertical (20->16) aligns the
+        // lines without touching the clickable area.
         compactText_ = true;
     }
     auto textColor = [&]() {
@@ -901,11 +901,11 @@ std::vector<std::string> RenderService::drawWinctx(
         cy += kFontHeight + 4;  // [0xc]+4 (FUN_00408a00)
         return cy + 2 + kFontHeight < bottomLimit;
     };
-    // Palavra do modo texto (FUN_00407bc0, laço +0xa0=1): mede,
-    // quebra de linha no phone se não couber e desenha em
-    // cursor+(phone?1:0,+2). Retorna false se a página encheu
-    // (o original espera clique e retoma a palavra; o host
-    // desenha o corpo inteiro no registo, modelo existente).
+    // Text-mode word (FUN_00407bc0, loop +0xa0=1): measures,
+    // line-breaks in phone if it does not fit and draws at
+    // cursor+(phone?1:0,+2). Returns false if the page filled up
+    // (the original waits for a click and resumes the word; the host
+    // draws the whole body at registration, existing model).
     auto drawWord = [&](const std::string& rawWord,
                         const std::vector<uint8_t>& suffix) -> bool {
         const std::string word = normalizeWord(rawWord, portuguese_);
@@ -928,17 +928,17 @@ std::vector<std::string> RenderService::drawWinctx(
         drawn += word;
         return true;
     };
-    // Valor interpolado (mini-ISA 0x09/0x0a/0x0c): o pseudo monta
-    // uma string temporária (+0x84) e a roda pelo MESMO laço de
-    // texto (+0xa0=1, +0x94=1), restaurando a continuação do corpo
-    // ao fim. Espaços avançam [0xc]/2 e hífen fecha a palavra,
-    // como num segmento FF...00 qualquer.
+    // Interpolated value (mini-ISA 0x09/0x0a/0x0c): the pseudo builds
+    // a temporary string (+0x84) and runs it through the SAME text
+    // loop (+0xa0=1, +0x94=1), restoring the body continuation
+    // at the end. Spaces advance [0xc]/2 and a hyphen closes the word,
+    // as in any FF...00 segment.
     auto drawStreamValue = [&](const std::string& value) -> bool {
         size_t j = 0;
         while (j < value.size()) {
             if (value[j] == ' ') {
-                // Padding de nome interpolado nao vira buraco:
-                // espaco no fim do valor ou repetido e ignorado.
+                // Interpolated-name padding does not become a hole:
+                // a space at the end of the value or repeated is ignored.
                 const bool trailing =
                     value.find_first_not_of(' ', j) == std::string::npos;
                 if (!trailing && cx > homeX &&
@@ -964,14 +964,14 @@ std::vector<std::string> RenderService::drawWinctx(
     while (i < body.size()) {
         const uint8_t op = body[i];
         if (!textMode) {
-            if (op == 0x00) break;                 // fim: janela inativa
+            if (op == 0x00) break;                 // end: inactive window
             if (op == 0xff) { textMode = true; ++i; continue; }
             if (op == 0x0d) { cx = homeX; ++i; continue; }  // cursor x = [0xb4]
             if (op == 0x06) {
-                // 0x06 inicial do corpo de fala (03 04 id 06 0d ff):
-                // o cursor do host ja esta na primeira linha da
-                // caixa; avancar aqui deixava uma linha por pagina
-                // e jogava resto minusculo para a pagina seguinte.
+                // Initial 0x06 of the speech body (03 04 id 06 0d ff):
+                // the host cursor is already on the box's first
+                // line; advancing here left one line per page
+                // and threw a tiny remainder onto the next page.
                 if (phone && drawn.empty() && cy == cursorY) {
                     cx = homeX;
                     ++i;
@@ -985,12 +985,12 @@ std::vector<std::string> RenderService::drawWinctx(
                 }
                 ++i; continue;
             }
-            if (op == 0x0e) {  // texto imediato até 0x00
+            if (op == 0x0e) {  // immediate text up to 0x00
                 ++i;
                 std::string run;
                 while (i < body.size() && body[i] != 0x00) {
                     if (body[i] == 0x0a && i + 3 < body.size()) {
-                        // 0x0a + índice + 2 bytes de formato: valor VAR
+                        // 0x0a + index + 2 format bytes: VAR value
                         const int idx = body[i + 1];
                         if (vm && idx < int(vm->vars().size()))
                             run += std::to_string(vm->vars()[idx]);
@@ -999,7 +999,7 @@ std::vector<std::string> RenderService::drawWinctx(
                         run.push_back(char(body[i++]));
                     }
                 }
-                if (i < body.size()) ++i;  // consome o 0x00
+                if (i < body.size()) ++i;  // consumes the 0x00
                 run = normalizeWord(run, portuguese_);
                 int tx = cx + (phone ? 1 : 0);
                 drawTextRun(run, tx, cy + 2, textColor(),
@@ -1008,7 +1008,7 @@ std::vector<std::string> RenderService::drawWinctx(
                 drawn += run;
                 continue;
             }
-            if (op == 0x09 || op == 0x0a) {  // STAT/VAR formatado
+            if (op == 0x09 || op == 0x0a) {  // formatted STAT/VAR
                 if (i + 3 >= body.size()) break;
                 const int idx = body[i + 1];
                 std::string value;
@@ -1022,29 +1022,29 @@ std::vector<std::string> RenderService::drawWinctx(
                 if (!drawStreamValue(value)) break;
                 continue;
             }
-            if (op == 0x0c) {  // char único de VAR
+            if (op == 0x0c) {  // single char from VAR
                 if (i + 1 >= body.size()) break;
                 const int idx = body[i + 1];
                 std::string value;
-                // FUN_00407bc0 case 0x0c: guarda (char)uVar6, o byte
-                // BAIXO da word VAR, como string de 1 char. A tela de
-                // nome guarda ' P' (0x2050) em VAR[247]; exigir a word
-                // inteira imprimível apagava a letra (bug).
+                // FUN_00407bc0 case 0x0c: stores (char)uVar6, the LOW
+                // byte of the VAR word, as a 1-char string. The name
+                // screen stores ' P' (0x2050) in VAR[247]; requiring the whole
+                // word printable erased the letter (bug).
                 if (vm && idx < int(vm->vars().size())) {
                     const uint8_t c = uint8_t(vm->vars()[idx] & 0xff);
                     if ((c >= 32 && c < 127) || c >= kFontLatin1First)
                         value.push_back(char(c));
                 }
                 i += 2;
-                // Tela de nome: o script redesenha cada letra em
-                // celula fixa de 8 px (cursor 232+8n, corpo
-                // 01 00 0c f7). Com a fonte D (avancos 5..14), a
-                // letra estreita encostada a esquerda da celula
-                // abre vao antes da seguinte (PERCI O: I avanca 5,
-                // tinta 2 px). Centralizar a TINTA na celula
-                // equilibra os vaos sem tocar cursor/underscore/
-                // GO BACK nem o nome interpolado no dialogo
-                // (phone=1, VAR[141..148], caminho normal).
+                // Name screen: the script redraws each letter in a
+                // fixed 8 px cell (cursor 232+8n, body
+                // 01 00 0c f7). With font D (advances 5..14), the
+                // narrow letter hugging the cell's left
+                // opens a gap before the next (PERCI O: I advances 5,
+                // ink 2 px). Centering the INK in the cell
+                // balances the gaps without touching cursor/underscore/
+                // GO BACK or the name interpolated in dialog
+                // (phone=1, VAR[141..148], normal path).
                 if (!phone && idx == 247 && value.size() == 1) {
                     const auto& glyph = kFontGlyphs[value[0] - 32];
                     int inkMin = kFontGlyphW, inkMax = -1;
@@ -1075,28 +1075,28 @@ std::vector<std::string> RenderService::drawWinctx(
                 log.push_back("RENDER winctx_fx op=" + num(op) +
                               " record=" + num(body[i + 1]) +
                               " enabled=" + num(op == 0x07 ? 1 : 0) +
-                              " base_redesenhada=" + num(drawn ? 1 : 0));
+                              " base_redrawn=" + num(drawn ? 1 : 0));
                 i += 2;
                 continue;
             }
-            if (op == 0x04) {  // id de quem fala (0=protagonista)
+            if (op == 0x04) {  // speaker id (0=protagonist)
                 if (i + 1 >= body.size()) break;
                 speakerId_ = body[i + 1];
                 protagonistText_ = phone && speakerId_ == 0;
                 i += 2;
                 continue;
             }
-            if (op == 0x01) { i += 2; continue; }  // +arg, callee sem pseudo
-            if (op == 0x0b) { i += 2; continue; }  // troca de slot WINCTX
+            if (op == 0x01) { i += 2; continue; }  // +arg, callee with no pseudo
+            if (op == 0x0b) { i += 2; continue; }  // WINCTX slot switch
             if (op == 0x03) {
-                // FUN_00408730: cursor volta ao home e o retângulo
-                // interno da janela (x+16, y+10, w-32, h-20 de
-                // FUN_00407740) é preenchido com WINCTX+0x6c.
-                // Sem isto o texto de modo da CG ROOM desenhava
-                // sobre o prompt anterior (sobreposição ilegível).
-                // Gates +0x70/+0x28/+0x2c não são
-                // aplicados: os defaults do port para enable/drawn
-                // não são provados e bloqueariam a limpeza real.
+                // FUN_00408730: cursor returns home and the window's
+                // inner rectangle (x+16, y+10, w-32, h-20 from
+                // FUN_00407740) is filled with WINCTX+0x6c.
+                // Without this, the CG ROOM mode text drew
+                // over the previous prompt (illegible overlap).
+                // Gates +0x70/+0x28/+0x2c are not
+                // applied: the port's defaults for enable/drawn
+                // are not proven and would block the real clearing.
                 cx = homeX;
                 cy = cursorY;
                 if (phone) {
@@ -1112,14 +1112,14 @@ std::vector<std::string> RenderService::drawWinctx(
                         rect = {8, 320, 512, 80};
                     const int ix = rect[0] + 16, iy = rect[1] + 10;
                     const int iw = rect[2] - 32, ih = rect[3] - 20;
-                    // Fundo da caixa e preto (indice 0), como no
-                    // original: a cor configurada pelo 0x75 no
-                    // dialogo e 15 (branco da paleta) e preencher
-                    // com ela deixava texto branco sobre branco na
-                    // primeira pagina de cada dialogo (regressao da
-                    // secao 43, vista ao integrar o PT-BR na secao
-                    // 46; no fluxo CG a cor e 0xf7, que ja caia em
-                    // preto). A cor configurada segue no log.
+                    // The box background is black (index 0), as in the
+                    // original: the color configured by 0x75 in the
+                    // dialog is 15 (palette white) and filling
+                    // with it left white text on white on the
+                    // first page of each dialog (section 43
+                    // regression, seen when integrating PT-BR in section
+                    // 46; in the CG flow the color is 0xf7, which already fell back to
+                    // black). The configured color stays in the log.
                     screen_.fillRect(ix, iy, iw, ih, Rgba{0, 0, 0, 255});
                     const uint8_t idx = 0;
                     for (int yy = iy; yy < iy + ih; ++yy)
@@ -1128,38 +1128,38 @@ std::vector<std::string> RenderService::drawWinctx(
                                 screenIdx_[size_t(yy) * kGameW + xx] = idx;
                     log.push_back("RENDER winctx_clear op=3 rect=" +
                                   num(ix) + "," + num(iy) + "," + num(iw) +
-                                  "," + num(ih) + " cor=" + num(color));
+                                  "," + num(ih) + " color=" + num(color));
                 } else {
-                    log.push_back("RENDER winctx_ctl op=3 (fora do phone; sem rect conhecido)");
+                    log.push_back("RENDER winctx_ctl op=3 (outside the phone; no known rect)");
                 }
                 ++i;
                 continue;
             }
-            // 0x02/0x05/0x0f: flush/página (callees sem pseudo);
-            // registados, sem pixel inventado.
+            // 0x02/0x05/0x0f: flush/page (callees with no pseudo);
+            // logged, with no invented pixel.
             if (op == 0x02 || op == 0x05 || op == 0x0f) {
                 log.push_back("RENDER winctx_ctl op=" + num(op) +
-                              " (flush/página sem pseudo; sem pixel)");
+                              " (flush/page without pseudo; no pixel)");
                 ++i;
                 continue;
             }
-            ++i;  // byte desconhecido: o pseudo cai na checagem de restante
+            ++i;  // unknown byte: the pseudo falls into the remainder check
             continue;
         }
-        // Modo texto: palavras separadas por espaço/hífen, medidas e
-        // desenhadas em cursor+(phone?1:0,+2); quebra só no phone.
-        // O 0x00 encerra só o SEGMENTO de texto: com +0x94=0 o
-        // pseudo avança o terminador, põe +0xa0=0 e volta à
-        // mini-ISA — é assim que o diálogo interpola o nome do
-        // jogador (FF "my name is " 00, 0x0c VAR[141..148],
-        // FF ". I am..." 00). Parar aqui apagava o nome e o
-        // resto da frase (bug reportado).
+        // Text mode: words separated by space/hyphen, measured and
+        // drawn at cursor+(phone?1:0,+2); wrap only in phone.
+        // 0x00 ends only the text SEGMENT: with +0x94=0 the
+        // pseudo advances past the terminator, sets +0xa0=0 and returns to the
+        // mini-ISA — that is how the dialog interpolates the player's
+        // name (FF "my name is " 00, 0x0c VAR[141..148],
+        // FF ". I am..." 00). Stopping here erased the name and the
+        // rest of the sentence (reported bug).
         if (op == 0x00) { textMode = false; ++i; continue; }
         if (op == ' ') {
-            // Espacos repetidos/de padding colapsam; espaco antes
-            // de pontuacao ou no inicio da linha nao avanca
-            // ("Bem ,Bem", "[emprestar     ]", fim de frase com
-            // padding antes das aspas).
+            // Repeated/padding spaces collapse; a space before
+            // punctuation or at line start does not advance
+            // ("Bem ,Bem", "[emprestar     ]", sentence end with
+            // padding before the quotes).
             size_t j = i;
             while (j < body.size() && body[j] == ' ') ++j;
             std::string next;
@@ -1176,19 +1176,19 @@ std::vector<std::string> RenderService::drawWinctx(
         std::string word;
         while (i < body.size() && body[i] != 0x00 && body[i] != ' ') {
             word.push_back(char(body[i++]));
-            if (word.back() == '-') break;  // hífen fecha a palavra
+            if (word.back() == '-') break;  // hyphen closes the word
             if (word.size() >= 255) break;
         }
         if (!drawWord(word, std::vector<uint8_t>(body.begin() + i,
                                                  body.end())))
-            break;  // página cheia: resto fica pendente p/ o clique
+            break;  // page full: the rest stays pending for the click
     }
     if (!drawn.empty()) {
         ++stats_.textsDrawn;
         std::string flat;
         for (unsigned char c : drawn) {
             if (c == ' ') flat += '_';
-            else if (c >= 127) {  // Latin-1 no log como \xNN (ASCII)
+            else if (c >= 127) {  // Latin-1 in the log as \xNN (ASCII)
                 char buf[5];
                 std::snprintf(buf, sizeof buf, "\\x%02x", c);
                 flat += buf;
@@ -1197,7 +1197,7 @@ std::vector<std::string> RenderService::drawWinctx(
         log.push_back("RENDER text phone=" + num(phone ? 1 : 0) +
                       " xy=" + num(cursorX) + "," + num(cursorY) +
                       " speaker=" + num(speakerId_) +
-                      " protagonista=" +
+                      " protagonist=" +
                       num(phone && protagonistText_ ? 1 : 0) +
                       " text=" + flat);
     }
@@ -1230,7 +1230,7 @@ Surface& RenderService::surfaceByIndex(int i) {
         case 2: return backbuffer_;
         case 3: return surf3_;
         case 4: return surf4_;
-        default: return staging_;  // 1 e fora da faixa
+        default: return staging_;  // 1 and out of range
     }
 }
 std::vector<uint8_t>& RenderService::idxByIndex(int i) {
@@ -1248,19 +1248,19 @@ std::vector<std::string> RenderService::apply(const RenderRequest& req,
     (void)vm;
     std::vector<std::string> log;
     ++stats_.requests;
-    // No original a VM fica congelada ate o stepper de paleta
-    // concluir; qualquer pedido seguinte ja e depois do fade.
-    // O inspetor nao congela: finalizar aqui mantem a captura
-    // seguinte no estado final, sem inventar passo novo.
+    // In the original the VM stays frozen until the palette stepper
+    // completes; any next request is already after the fade.
+    // The inspector does not freeze: finishing here keeps the next
+    // capture in the final state, without inventing a new step.
     if (req.kind != RenderKind::FadeCtrl &&
         req.kind != RenderKind::PaletteFadeBlack &&
         req.kind != RenderKind::RefreshDisplay)
         finishPaletteFade();
-    // Idem stepper 0x36 (secao 64): no host interativo a VM esta
-    // congelada durante o efeito e nenhum pedido novo chega; no
-    // host scripted/headless, o pedido seguinte ja e depois do
-    // efeito, entao finalizar aqui mantem o resultado final
-    // deterministico e byte-identico ao de antes da animacao.
+    // Same for the 0x36 stepper (section 64): on the interactive host the VM is
+    // frozen during the effect and no new request arrives; on the
+    // scripted/headless host, the next request is already after the
+    // effect, so finishing here keeps the final result
+    // deterministic and byte-identical to before the animation.
     finishPendingFx();
     switch (req.kind) {
         case RenderKind::ClearScreens:
@@ -1278,24 +1278,24 @@ std::vector<std::string> RenderService::apply(const RenderRequest& req,
             log.push_back("RENDER show_bg=" + num(bgVisible_ ? 1 : 0));
             break;
         case RenderKind::PaletteFadeBlack: {
-            // 0x32 (40aee0): apaga a paleta ativa 1..254 na hora
-            // (AnimatePalette) e chama 4106f0(v=1): fade-in de
-            // 533 ms do preto para o banco 0. Nao e fade-out:
-            // no amanhecer e ele que traz o quarto quente de
-            // volta depois do sono (secao 60).
+            // 0x32 (40aee0): clears the active palette 1..254 at once
+            // (AnimatePalette) and calls 4106f0(v=1): 533 ms
+            // fade-in from black to bank 0. It is not a fade-out:
+            // at dawn it is what brings the warm room
+            // back after sleep (section 60).
             for (int i = 1; i <= 254; ++i)
                 paletteActive_[size_t(i)] = {0, 0, 0, 255};
             startPaletteFade(paletteBanks_[0], 533);
             paletteBlack_ = true;
             installPending(0x32);
             pending_.durMs = 533;
-            log.push_back("RENDER palette_fade_black (preto imediato; "
-                          "fade-in 533 ms para o banco 0)");
+            log.push_back("RENDER palette_fade_black (immediate black; "
+                          "fade-in 533 ms to bank 0)");
             break;
         }
         case RenderKind::RefreshDisplay: {
-            // 0x35 chama o mesmo 4107b0 do 0x32 (destino preto,
-            // 533 ms); o stepper so difere ao concluir (+0x1824=1).
+            // 0x35 calls the same 4107b0 as 0x32 (black destination,
+            // 533 ms); the stepper only differs on completion (+0x1824=1).
             PaletteTable dest = paletteActive_;
             for (int i = 1; i <= 254; ++i)
                 dest[size_t(i)] = {0, 0, 0, 255};
@@ -1313,16 +1313,16 @@ std::vector<std::string> RenderService::apply(const RenderRequest& req,
                 ++stats_.spriteFailures;
                 stats_.lastError = err;
                 log.push_back("RENDER sprite_fail name=" + req.name +
-                              " erro=" + err);
+                              " error=" + err);
                 break;
             }
             auto img = loadMrs(req.name, err);
             if (img) {
-                // Loader 413260: paleta do MRS vai para o banco da
-                // camada (flags&1: +0xc1c/+0x101c); camada 0 aplica
-                // 1..247 na paleta ativa, camada 1 (staging) nao.
-                // E por isso que MG012 na staging nao apaga o tom
-                // de noite que o script poe no banco 0 (secao 60).
+                // Loader 413260: the MRS palette goes to the layer
+                // bank (flags&1: +0xc1c/+0x101c); layer 0 applies
+                // 1..247 to the active palette, layer 1 (staging) does not.
+                // That is why MG012 in staging does not erase the night
+                // tone the script puts in bank 0 (section 60).
                 palette_ = img->palette;
                 paletteValid_ = true;
                 const int layer = req.flags & 1;
@@ -1331,13 +1331,13 @@ std::vector<std::string> RenderService::apply(const RenderRequest& req,
                 if (layer == 0) applyPaletteBank0();
             }
             int dx = req.x, dy = req.y;
-            if (!(req.flags & 2) && img) {  // origem f1/f2 (FUN_00402e80)
+            if (!(req.flags & 2) && img) {  // f1/f2 origin (FUN_00402e80)
                 dx += img->originX;
                 dy += img->originY;
             }
             Surface& target = (req.flags & 1) ? staging_ : screen_;
-            // O decoder escreve o bitmap inteiro, marcador transparente
-            // incluído: o sprite novo apaga o anterior na sua área.
+            // The decoder writes the whole bitmap, transparent marker
+            // included: the new sprite erases the previous one in its area.
             target.blitErase(*surf, 0, 0, surf->w, surf->h, dx, dy);
             if (img) {
                 auto& tidx = idxByIndex(req.flags & 1);
@@ -1354,19 +1354,19 @@ std::vector<std::string> RenderService::apply(const RenderRequest& req,
             }
             ++stats_.spriteLoads;
             lastSprite_ = req.name;
-            // Rastreio de cena p/ placas em perspectiva: fundo
-            // MG* ou CG com placa, 640x400 em xy=0,0 nos fluxos
-            // reais; busto de personagem tambem e 640x400
-            // (JG010 na galeria) e nao pode apagar a cena.
-            // Sondas de pixel confirmam na tela corrente.
+            // Scene tracking for perspective signs: MG*
+            // background or CG with a sign, 640x400 at xy=0,0 in the real
+            // flows; a character bust is also 640x400
+            // (JG010 in the gallery) and must not erase the scene.
+            // Pixel probes confirm on the current screen.
             if (surf->w == kGameW && surf->h == kGameH &&
                 (req.name.rfind("MG", 0) == 0 || req.name == "CG050" ||
                  req.name == "BG060"))
                 sceneSprite_ = req.name;
             log.push_back("RENDER sprite name=" + req.name +
-                          " camada=" + num(req.flags & 1) +
+                          " layer=" + num(req.flags & 1) +
                           " xy=" + num(dx) + "," + num(dy) +
-                          " tamanho=" + num(surf->w) + "x" + num(surf->h));
+                          " size=" + num(surf->w) + "x" + num(surf->h));
             break;
         }
         case RenderKind::DisplayGroup: {
@@ -1374,10 +1374,10 @@ std::vector<std::string> RenderService::apply(const RenderRequest& req,
             const int sw = req.ops[2], sh = req.ops[3];
             const int dx = req.ops[4], dy = req.ops[5];
             const int sub = req.mode;
-            // Rastreio para a sobreposicao de graficos pt-br: qual
-            // painel do atlas WINDOW foi copiado para a tela e quais
-            // variantes da caixa de data (mes/semana/periodo) estao
-            // valendo. O desenho so acontece com sonda de pixel.
+            // Tracking for the pt-br chart overlay: which
+            // WINDOW atlas panel was copied to the screen and which
+            // date-box variants (month/week/period) are in
+            // effect. Drawing only happens with a pixel probe.
             if (req.b4 == 0 && sub == 2) {
                 panelSrcX_ = sx;
                 panelSrcY_ = sy;
@@ -1394,13 +1394,13 @@ std::vector<std::string> RenderService::apply(const RenderRequest& req,
                 datePeriodSrcX_ = sx;
                 datePeriodSrcY_ = sy;
             }
-            // b3=superfície origem, b4=superfície destino
-            // (instalador 0x410c70). Ignorar b3 copiava sempre da
-            // staging: na MUSIC ROOM o efeito sub 0x16 é 2->0 e a
-            // staging tinha o atlas CDPLAY2 (retângulo branco).
+            // b3=source surface, b4=destination surface
+            // (installer 0x410c70). Ignoring b3 always copied from
+            // staging: in the MUSIC ROOM the sub 0x16 effect is 2->0 and
+            // staging held the CDPLAY2 atlas (white rectangle).
             Surface* dstSurf = &surfaceByIndex(req.b4);
             auto* dstIdx = &idxByIndex(req.b4);
-            // Origem=destino: copia de um retrato, sem borrar.
+            // Source=destination: copy from a snapshot, no smearing.
             Surface srcSnap;
             std::vector<uint8_t> idxSnap;
             Surface* srcSurf = &surfaceByIndex(req.b3);
@@ -1414,12 +1414,12 @@ std::vector<std::string> RenderService::apply(const RenderRequest& req,
             const bool isStepper =
                 sub == 1 || (sub >= 0x14 && sub <= 0x20 && sub != 0x1d);
             if (isStepper) {
-                // Instalador 0x410c70: VM congelada em op=0x36 até o
-                // stepper concluir uma fase por tick (delay s3*17 ms
-                // busy-wait por fase = s3 ticks extra no modelo).
-                // Secao 64: nada e copiado na instalacao; o tick
-                // copia fase a fase da fotografia da origem, e o
-                // host scripted finaliza no passo/pedido seguinte.
+                // Installer 0x410c70: VM frozen at op=0x36 until the
+                // stepper completes one phase per tick (delay s3*17 ms
+                // busy-wait per phase = s3 extra ticks in the model).
+                // Section 64: nothing is copied at install time; the tick
+                // copies phase by phase from the source snapshot, and the
+                // scripted host finishes on the next step/request.
                 installPending(0x36);
                 const int pp = sub == 1 ? 0 : (req.extra[0] + 1) % 640;
                 const int qq = sub == 1 ? 0 : req.extra[1] % 640;
@@ -1446,12 +1446,12 @@ std::vector<std::string> RenderService::apply(const RenderRequest& req,
                 sub == 0x1a || sub == 0x1b || sub == 0x1c ||
                 sub == 0x1e || sub == 0x1f || sub == 0x20;
             if (stepperNovo) {
-                // Geometria do stepper (secao 8) animada por fase no
-                // tick (secao 64); aqui so o log historico, com a
-                // mesma contagem de linhas/colunas da uniao.
-                // Transparente do instalador: b2==0 -> 0xf7; sub 1
-                // com b2=0x10 -> 0xff (copia sempre). 0x20 nunca
-                // copia (ret puro) e nunca conclui no tick.
+                // Stepper geometry (section 8) animated per phase on the
+                // tick (section 64); here only the historical log, with the
+                // same row/column count as the union.
+                // Installer transparent: b2==0 -> 0xf7; sub 1
+                // with b2=0x10 -> 0xff (always copy). 0x20 never
+                // copies (plain ret) and never completes on the tick.
                 const int pp = sub == 1 ? 0 : (req.extra[0] + 1) % 640;
                 const int qq = sub == 1 ? 0 : req.extra[1] % 640;
                 const int transp = (sub == 1 && req.b2 == 0x10) ? 0xff
@@ -1467,30 +1467,30 @@ std::vector<std::string> RenderService::apply(const RenderRequest& req,
                     }
                 }
                 const char* forma =
-                    sub == 1 ? "interlace-8-linhas" :
-                    sub == 0x14 ? "linhas-cima-baixo" :
-                    sub == 0x15 ? "linhas-baixo-cima" :
-                    sub == 0x18 ? "colunas-esq-dir" :
-                    sub == 0x19 ? "colunas-dir-esq" :
-                    sub == 0x1a ? "colunas-bordas-centro" :
-                    sub == 0x1b ? "colunas-centro-bordas" :
-                    sub == 0x1c ? "linhas-progressivo" :
-                    sub == 0x1e ? "linhas-bordas-sincrono" :
-                    sub == 0x1f ? "colunas-bordas-sincrono" :
-                                  "nunca-conclui-ret";
+                    sub == 1 ? "interlace-8-rows" :
+                    sub == 0x14 ? "rows-top-bottom" :
+                    sub == 0x15 ? "rows-bottom-top" :
+                    sub == 0x18 ? "columns-left-right" :
+                    sub == 0x19 ? "columns-right-left" :
+                    sub == 0x1a ? "columns-edges-center" :
+                    sub == 0x1b ? "columns-center-edges" :
+                    sub == 0x1c ? "rows-progressive" :
+                    sub == 0x1e ? "rows-edges-synchronous" :
+                    sub == 0x1f ? "columns-edges-synchronous" :
+                                  "never-completes-ret";
                 log.push_back("RENDER group_fx sub=" + num(sub) +
-                              " fases=" + num(total) +
+                              " phases=" + num(total) +
                               " p=" + num(pp) + " q=" + num(qq) +
                               " delay_ms=" + num(req.extra[2] * 17) +
                               " transp=" + num(transp) + " " + forma +
-                              " linhas_colunas=" + num(copiados) +
+                              " rows_columns=" + num(copiados) +
                               " src=" + num(sx) + "," + num(sy) + "," +
                               num(sw) + "," + num(sh) + " dst=" + num(dx) +
                               "," + num(dy));
             } else if (isStepper) {
-                // 0x16/0x17: fases bordas<->centro copiadas no tick;
-                // completude reproduz a copia reta historica. Log
-                // group_copy historico mantido byte-identico.
+                // 0x16/0x17: edges<->center phases copied on the tick;
+                // completeness reproduces the historical straight copy. Historical
+                // group_copy log kept byte-identical.
                 if (req.b2 == 0)
                     log.push_back("RENDER group_copy sub=" + num(sub) +
                                   " b2=0 b3=" + num(req.b3) +
@@ -1514,15 +1514,15 @@ std::vector<std::string> RenderService::apply(const RenderRequest& req,
                         if (xx >= 0 && xx < kGameW && yy >= 0 && yy < kGameH)
                             screenIdx_[size_t(yy) * kGameW + xx] =
                                 uint8_t(req.b2);
-                log.push_back("RENDER group_fill sub=9 cor=" + num(req.b2) +
+                log.push_back("RENDER group_fill sub=9 color=" + num(req.b2) +
                               " rect=" + num(dx) + "," + num(dy) + "," +
                               num(sw) + "," + num(sh) + " (modelo)");
             } else if (req.b2 == 0) {
-                // Fundo (b2=0): a cópia substitui o destino, marcador
-                // transparente incluído — apaga janela/personagem
-                // anterior. Origem/destino são b3/b4: compor na
-                // superfície 2 (MUSIC ROOM, painel SCAGUL) não
-                // apresenta nada até uma cópia para a 0.
+                // Background (b2=0): the copy replaces the destination, transparent
+                // marker included — erases the previous window/character.
+                // Source/destination are b3/b4: composing on
+                // surface 2 (MUSIC ROOM, SCAGUL panel) does not
+                // present anything until a copy to 0.
                 dstSurf->blitErase(*srcSurf, sx, sy, sw, sh, dx, dy);
                 for (int row = 0; row < sh; ++row) {
                     const int yy = sy + row, ty = dy + row;
@@ -1540,8 +1540,8 @@ std::vector<std::string> RenderService::apply(const RenderRequest& req,
                               num(sw) + "," + num(sh) + " dst=" + num(dx) +
                               "," + num(dy) + " (fundo)");
             } else {
-                // b2 = índice transparente da cópia: pixels da origem
-                // com esse índice (e os de alfa 0) não escrevem.
+                // b2 = the copy's transparent index: source pixels
+                // with that index (and alpha-0 ones) do not write.
                 for (int row = 0; row < sh; ++row) {
                     const int yy = sy + row, ty = dy + row;
                     if (yy < 0 || yy >= kGameH || ty < 0 || ty >= kGameH) continue;
@@ -1552,12 +1552,12 @@ std::vector<std::string> RenderService::apply(const RenderRequest& req,
                         const Rgba c = srcSurf->px[size_t(yy) * kGameW + xx];
                         if (c.a != 0) dstSurf->px[size_t(ty) * kGameW + tx] = c;
                         else if ((*srcIdx)[size_t(yy) * kGameW + xx] == 0)
-                            // Índice 0 dentro do sprite é o contorno
-                            // preto: no original o marcador 0xf7 volta
-                            // a 0 no blit (4033c0); o fundo do sprite é
-                            // o índice b2, já pulado acima. Comparação
-                            // pixel a pixel: sem isto os
-                            // contornos do personagem somem (3.810 px).
+                            // Index 0 inside the sprite is the black
+                            // outline: in the original the 0xf7 marker goes back
+                            // to 0 in the blit (4033c0); the sprite background is
+                            // index b2, already skipped above. Pixel-by-pixel
+                            // comparison: without this the character
+                            // outlines vanish (3,810 px).
                             dstSurf->px[size_t(ty) * kGameW + tx] = {0, 0, 0, 255};
                         else continue;
                         (*dstIdx)[size_t(ty) * kGameW + tx] =
@@ -1571,21 +1571,21 @@ std::vector<std::string> RenderService::apply(const RenderRequest& req,
                               " dst=" + num(dx) + "," + num(dy));
             }
             if (req.mode == 0x16 || req.mode == 0x17) {
-                // Geometria provada do stepper (fxPhaseRows); as
-                // fases sao copiadas no tick e a completude aplica
-                // a copia reta historica como estado final.
+                // Proven stepper geometry (fxPhaseRows); the
+                // phases are copied on the tick and completeness applies
+                // the historical straight copy as the final state.
                 const int pp = (req.extra[0] + 1) % 640;
                 const int qq = req.extra[1] % 640;
                 log.push_back("RENDER group_fx sub=" + num(req.mode) +
-                              " fases=" + num(fxPhaseCount(pp, qq)) +
+                              " phases=" + num(fxPhaseCount(pp, qq)) +
                               " p=" + num(pp) + " q=" + num(qq) +
                               " delay_ms=" + num(req.extra[2] * 17) +
                               (req.mode == 0x16 ? " bordas->centro"
                                                 : " centro->bordas"));
             } else if (req.mode == 0x1d) {
-                log.push_back("RENDER group_fx sub=29 dissolve sincrono"
-                              " (0x412d30, ordem aleatoria de blocos;"
-                              " estado final aplicado)");
+                log.push_back("RENDER group_fx sub=29 synchronous dissolve"
+                              " (0x412d30, random block order;"
+                              " final state applied)");
             }
             ++stats_.groupCopies;
             break;
@@ -1596,7 +1596,7 @@ std::vector<std::string> RenderService::apply(const RenderRequest& req,
             if (!img) {
                 ++stats_.spriteFailures;
                 stats_.lastError = err;
-                log.push_back("RENDER fx_fail name=" + req.name + " erro=" + err);
+                log.push_back("RENDER fx_fail name=" + req.name + " error=" + err);
                 break;
             }
             installFxTable(req.name, img);
@@ -1605,10 +1605,10 @@ std::vector<std::string> RenderService::apply(const RenderRequest& req,
             break;
         }
         case RenderKind::FxRenderPass: {
-            // FUN_00402d00 chama FUN_00402c10(i, 0) em todos os
-            // registros: desliga cada um e redesenha a fatia LUT[0]
-            // dos que estavam ligados. Só desenhar sem desligar
-            // deixava o tick FX pintando sobre a tela seguinte.
+            // FUN_00402d00 calls FUN_00402c10(i, 0) on all
+            // records: turns each off and redraws the LUT[0] slice
+            // of those that were on. Drawing alone without turning off
+            // left the FX tick painting over the next screen.
             ++stats_.fxPasses;
             int drawn = 0;
             if (fxImage_) {
@@ -1617,20 +1617,20 @@ std::vector<std::string> RenderService::apply(const RenderRequest& req,
             }
             log.push_back("RENDER fx_pass name=" +
                           (fxName_.empty() ? std::string("-") : fxName_) +
-                          " records_desenhados=" + num(drawn) +
-                          " records_desligados=" +
+                          " records_drawn=" + num(drawn) +
+                          " records_desons=" +
                           num(fxImage_ ? int(fxImage_->fx.size()) : 0));
             break;
         }
         case RenderKind::Rectangle: {
-            // FUN_0040b9f0: mode = byte&3, flags = byte>>2 = índice
-            // de superfície (callees 0x410620/0x410660/0x4106a0
-            // desenham em display+0xbd8+4*flags e só invalidam a
-            // janela se flags==0; fase 2). mode0 preenche (403310,
-            // caixa de diálogo cor0 provada), mode1 contorno, mode2
-            // preenche+contorno e cai no mode3, que instala o
-            // dissolve de 64 células 0x4130c0 sem pôr op=-1 (tick
-            // 0x413110 consome uma célula por tick).
+            // FUN_0040b9f0: mode = byte&3, flags = byte>>2 = surface
+            // index (callees 0x410620/0x410660/0x4106a0
+            // draw on display+0xbd8+4*flags and only invalidate the
+            // window if flags==0; phase 2). mode0 fills (403310,
+            // dialog box color0 proven), mode1 outline, mode2
+            // fills+outline and falls into mode3, which installs the
+            // 64-cell dissolve 0x4130c0 without setting op=-1 (tick
+            // 0x413110 consumes one cell per tick).
             const Rgba c = indexColor(req.color);
             Surface* surf = req.flags <= 4 ? &surfaceByIndex(req.flags)
                                            : nullptr;
@@ -1639,7 +1639,7 @@ std::vector<std::string> RenderService::apply(const RenderRequest& req,
                     surf->fillRect(req.x, req.y, req.w, req.h, c);
                 if (req.mode == 1 || req.mode == 2 || req.mode == 3)
                     surf->frameRect(req.x, req.y, req.w, req.h, c);
-                if (req.flags <= 4) { // índice p/ cópias 0x36
+                if (req.flags <= 4) { // index for 0x36 copies
                     auto& tidx = idxByIndex(req.flags);
                     for (int yy = req.y; yy < req.y + req.h; ++yy)
                         for (int xx = req.x; xx < req.x + req.w; ++xx)
@@ -1650,44 +1650,44 @@ std::vector<std::string> RenderService::apply(const RenderRequest& req,
                 }
             }
             if (req.mode == 3) {
-                // mode2 também instala (fallthrough) mas pôs op=-1
-                // antes: o tick nunca o consome. Só mode3 congela.
+                // mode2 also installs (fallthrough) but set op=-1
+                // before: the tick never consumes it. Only mode3 freezes.
                 installPending(0x3a);
-                pending_.total = 64; // grade 8x8 de células
+                pending_.total = 64; // 8x8 cell grid
             }
             ++stats_.rectangles;
             log.push_back("RENDER rect mode=" + num(req.mode) +
-                          " cor=" + num(req.color) + " flags=" + num(req.flags) +
+                          " color=" + num(req.color) + " flags=" + num(req.flags) +
                           " rect=" + num(req.x) + "," + num(req.y) + "," +
                           num(req.w) + "," + num(req.h) +
-                          " superficie=" + num(req.flags) +
-                          (surf ? "" : " (sem modelo, só registo)"));
+                          " surface=" + num(req.flags) +
+                          (surf ? "" : " (no model, record only)"));
             break;
         }
         case RenderKind::AnimStart:
-            // 0x40bca0: count/dx/dy em display+0x24dc/d4/d8,
-            // counter=0, state=0; sem op=-1. O tick 0x40f719 abana
-            // a janela (-d, +d, -d...) e restaura+conclui quando
-            // counter>=count (fase 2).
+            // 0x40bca0: count/dx/dy at display+0x24dc/d4/d8,
+            // counter=0, state=0; no op=-1. Tick 0x40f719 shakes
+            // the window (-d, +d, -d...) and restores+completes when
+            // counter>=count (phase 2).
             installPending(0x3b);
             pending_.count = req.mode;
             pending_.dx = req.x;
             pending_.dy = req.y;
             log.push_back("RENDER anim_start id=" + num(req.mode) +
                           " dx=" + num(req.x) + " dy=" + num(req.y) +
-                          " (shake da janela, tick 0x40f719)");
+                          " (window shake, tick 0x40f719)");
             break;
         case RenderKind::FadeCtrl: {
-            // Handler 0x40bd10 (secao 60): corpo [mode][v][b2][b3][b4].
-            // Modo 0 grava entrada v do banco 0 com
-            // RGB=(b3,b4,b2)*17 (4133f0: bytes da entrada sao
-            // R,G,B nessa ordem); 1 aplica banco 0 (1..247);
-            // 2 salva banco 0; 3 restaura salvo no banco 0;
-            // 5 copia banco 1 (staging) para banco 0 sem aplicar;
-            // 4 fade assincrono da paleta ativa para o banco 0;
-            // 6 preenche banco 0/destino com RGB=(b3,b4,b2) cru
-            // (410810, sem *17: o uso real e ff ff ff) e faz fade.
-            // Duracao 4/6: v*1600/3 ms; stepper interpola 1..247.
+            // Handler 0x40bd10 (section 60): body [mode][v][b2][b3][b4].
+            // Mode 0 writes bank 0 entry v with
+            // RGB=(b3,b4,b2)*17 (4133f0: entry bytes are
+            // R,G,B in that order); 1 applies bank 0 (1..247);
+            // 2 saves bank 0; 3 restores the saved one into bank 0;
+            // 5 copies bank 1 (staging) to bank 0 without applying;
+            // 4 async fade from the active palette to bank 0;
+            // 6 fills bank 0/destination with raw RGB=(b3,b4,b2)
+            // (410810, no *17: real use is ff ff ff) and fades.
+            // Duration 4/6: v*1600/3 ms; stepper interpolates 1..247.
             fadeMode_ = req.mode;
             fadeValue_ = req.color;
             const int dur = (req.mode == 4 || req.mode == 6)
@@ -1737,9 +1737,9 @@ std::vector<std::string> RenderService::apply(const RenderRequest& req,
             }
             log.push_back("RENDER fade mode=" + num(req.mode) +
                           " v=" + num(req.color) +
-                          " duracao_ms=" + num(dur) +
+                          " duration_ms=" + num(dur) +
                           (req.mode == 4 || req.mode == 6
-                               ? " (assincrono, stepper de paleta)"
+                               ? " (asynchronous, palette stepper)"
                                : " (sincrono)"));
             break;
         }
@@ -1747,17 +1747,17 @@ std::vector<std::string> RenderService::apply(const RenderRequest& req,
         case RenderKind::OverlayMember:
         case RenderKind::GroupPageName:
         case RenderKind::ChoiceItemNames: {
-            // Skin de janela (FUN_00402310): carrega o MRS (imagem à
-            // esquerda, máscara à direita; 0x0f->0xff na imagem,
-            // !=0->0xff na máscara) e guarda por camada — NÃO compõe
-            // na staging. O desenho é o 9-slice de FUN_00401ca0 no
-            // flush/redraw da janela (drawSkin9Slice).
+            // Window skin (FUN_00402310): loads the MRS (image on the
+            // left, mask on the right; 0x0f->0xff in the image,
+            // !=0->0xff in the mask) and stores per layer — does NOT compose
+            // into staging. Drawing is FUN_00401ca0's 9-slice on
+            // window flush/redraw (drawSkin9Slice).
             std::string err;
             auto img = loadMrs(req.name, err);
             if (!img) {
                 ++stats_.spriteFailures;
                 stats_.lastError = err;
-                log.push_back("RENDER skin_fail name=" + req.name + " erro=" + err);
+                log.push_back("RENDER skin_fail name=" + req.name + " error=" + err);
                 break;
             }
             if (req.kind == RenderKind::OverlayMember) skinOverlay_ = img;
@@ -1766,8 +1766,8 @@ std::vector<std::string> RenderService::apply(const RenderRequest& req,
                 skinDrawn_ = false;
             }
             log.push_back("RENDER skin name=" + req.name +
-                          " tamanho=" + num(img->width) + "x" +
-                          num(img->height) + " (guardada; 9-slice no flush)");
+                          " size=" + num(img->width) + "x" +
+                          num(img->height) + " (kept; 9-slice on flush)");
             break;
         }
         case RenderKind::BgFrameCtrl:
@@ -1775,7 +1775,7 @@ std::vector<std::string> RenderService::apply(const RenderRequest& req,
                           (req.mode == 1
                                ? " rect=" + num(req.x) + "," + num(req.y) + "," +
                                      num(req.w) + "," + num(req.h)
-                               : " (FUN_0040d710 sem pseudo)"));
+                               : " (FUN_0040d710 without pseudo)"));
             break;
         case RenderKind::CaptureTextBg:
             captureText_ = {req.x, req.y, req.w, req.h};
@@ -1798,24 +1798,24 @@ std::vector<std::string> RenderService::apply(const RenderRequest& req,
                 ++stats_.spriteFailures;
                 stats_.lastError = err;
                 log.push_back("RENDER overlay_skin_fail name=" + req.name +
-                              " erro=" + err);
+                              " error=" + err);
                 break;
             }
             log.push_back("RENDER overlay_skin name=" + req.name +
-                          " tamanho=" + num(surf->w) + "x" + num(surf->h) +
-                          " (registada; sem compor na staging)");
+                          " size=" + num(surf->w) + "x" + num(surf->h) +
+                          " (recorded; not composited in staging)");
             break;
         }
         case RenderKind::WindowFlush:
             drawSkin9Slice();
             log.push_back("RENDER window_flush slot=" + num(req.mode) +
-                          (skinDrawn_ ? " skin=desenhada" : " skin=sem-rect"));
+                          (skinDrawn_ ? " skin=drawn" : " skin=no-rect"));
             break;
         case RenderKind::WindowRedraw:
             skinDrawn_ = false;
             drawSkin9Slice();
             log.push_back("RENDER window_redraw slot=" + num(req.mode) +
-                          (skinDrawn_ ? " skin=desenhada" : " skin=sem-rect"));
+                          (skinDrawn_ ? " skin=drawn" : " skin=no-rect"));
             break;
         case RenderKind::WindowResize:
             windowRect_ = {req.x, req.y, req.w, req.h};
@@ -1829,14 +1829,14 @@ std::vector<std::string> RenderService::apply(const RenderRequest& req,
 }
 
 void RenderService::drawSkin9Slice() {
-    // FUN_00401ca0 + tile FUN_00402440 (stride 96, máscara a +48):
-    // tiles 16 px de largura (srcX 0/16/32), topo srcY=0 h=10,
-    // meio srcY=16 h=20 passo 20, fundo srcY=30 h=10 (modo texto
-    // a1=20/a2=10). dst = (dst & máscara) | imagem, com a imagem já
-    // transformada por FUN_00402310 (0x0f->0xff; máscara !=0->0xff).
-    // Cor: o original resolve 0xff/1 na paleta global da cena; sem
-    // paleta global, usa-se a rampa medida na captura Wine do frame
-    // (0xff=(170,102,85), 1=(119,68,51)) — modelo documentado.
+    // FUN_00401ca0 + tile FUN_00402440 (stride 96, mask at +48):
+    // 16 px wide tiles (srcX 0/16/32), top srcY=0 h=10,
+    // middle srcY=16 h=20 step 20, bottom srcY=30 h=10 (text mode
+    // a1=20/a2=10). dst = (dst & mask) | image, with the image already
+    // transformed by FUN_00402310 (0x0f->0xff; mask !=0->0xff).
+    // Color: the original resolves 0xff/1 in the scene's global palette; with no
+    // global palette, the ramp measured in the Wine frame capture is used
+    // (0xff=(170,102,85), 1=(119,68,51)) — documented model.
     if (skinDrawn_ || !skinText_) return;
     const int x = windowRect_[0], y = windowRect_[1];
     const int w = windowRect_[2], h = windowRect_[3];
@@ -1851,7 +1851,7 @@ void RenderService::drawSkin9Slice() {
                 uint8_t v = img.pixels[si];
                 if (v == 0x0f) v = 0xff;
                 const bool maskKeep = img.pixels[si + 48] != 0;
-                if (v == 0 && maskKeep) continue;  // dst preservado
+                if (v == 0 && maskKeep) continue;  // dst preserved
                 const Rgba c = v == 0xff ? Rgba{170, 102, 85, 255}
                                : v == 1  ? Rgba{119, 68, 51, 255}
                                          : Rgba{0, 0, 0, 255};
@@ -1893,11 +1893,11 @@ void RenderService::installPending(int op) {
 }
 
 void RenderService::copyFxPhase(int phase) {
-    // Uma fase do stepper 0x36 (secao 64): linhas/colunas da
-    // geometria provada (fxPhaseRows/fxPhaseCols), copiadas da
-    // fotografia da origem respeitando o transparente do
-    // instalador (+0x245c; 0xff copia sempre). Pixel de alfa 0 com
-    // indice 0 e o contorno preto, como nas copias 0x36 de sempre.
+    // One phase of the 0x36 stepper (section 64): rows/columns of the
+    // proven geometry (fxPhaseRows/fxPhaseCols), copied from the
+    // source snapshot respecting the installer's transparent
+    // (+0x245c; 0xff always copies). Alpha-0 pixel with
+    // index 0 is the black outline, as in the usual 0x36 copies.
     if (!pending_.fxActive || pending_.fxSub == 0x20) return;
     Surface& dst = surfaceByIndex(pending_.fxB4);
     auto& dstIdx = idxByIndex(pending_.fxB4);
@@ -1931,11 +1931,11 @@ void RenderService::copyFxPhase(int phase) {
 }
 
 void RenderService::completeFxAnim() {
-    // Estado final byte-identico ao de antes da secao 64: fases
-    // restantes da uniao e, em 0x16/0x17, a copia reta historica
-    // (b2=0 apaga com o marcador; b2!=0 respeita o transparente),
-    // restaurando antes as linhas de overshoot que as fases
-    // tocaram fora do retangulo (espelho com srcY>0).
+    // Final state byte-identical to before section 64: remaining
+    // union phases and, in 0x16/0x17, the historical straight copy
+    // (b2=0 erases with the marker; b2!=0 respects the transparent),
+    // first restoring the overshoot rows the phases
+    // touched outside the rectangle (mirror with srcY>0).
     if (!pending_.fxActive) return;
     for (int ph = pending_.phase; ph < pending_.total; ++ph)
         copyFxPhase(ph);
@@ -2011,8 +2011,8 @@ void RenderService::finishPendingFx() {
 }
 
 void RenderService::setCursorAnim(int base, int count, int periodMs) {
-    // 0x407510/0x4074e0: base, frame=0, count, período p*17 ms ou
-    // -1 estático; deadline = now + período.
+    // 0x407510/0x4074e0: base, frame=0, count, period p*17 ms or
+    //-1 static; deadline = now + period.
     cursorBase_ = base;
     cursorFrame_ = 0;
     cursorCount_ = count;
@@ -2021,8 +2021,8 @@ void RenderService::setCursorAnim(int base, int count, int periodMs) {
 }
 
 std::vector<std::string> RenderService::advanceVirtual(int64_t ms) {
-    // Avança em quanta até ao próximo tick (último+18): fase
-    // determinística ancorada no relógio virtual, sem parede.
+    // Advances in quanta to the next tick (last+18): deterministic
+    // phase anchored on the virtual clock, no wall clock.
     std::vector<std::string> log;
     int64_t remaining = ms;
     while (remaining > 0) {
@@ -2041,17 +2041,17 @@ std::vector<std::string> RenderService::advanceVirtual(int64_t ms) {
 std::vector<std::string> RenderService::tick(int64_t nowMs) {
     std::vector<std::string> log;
     if (nowMs > virtualNowMs_) virtualNowMs_ = nowMs;
-    // Gate do OnIdle 0x401a30: só ticka se now > último+17, e o
-    // último passa a ser now (não +=17): período efetivo >=18 ms
-    // a resolução de 1 ms, ~17 ms no timeGetTime do original.
+    // OnIdle 0x401a30 gate: only ticks if now > last+17, and
+    // last becomes now (not +=17): effective period >=18 ms
+    // at 1 ms resolution, ~17 ms in the original's timeGetTime.
     if (nowMs <= lastTickMs_ + 17) return log;
     lastTickMs_ = nowMs;
     ++stats_.ticks;
     const std::string t = " tick=" + num(stats_.ticks);
 
-    // 1) Cursor animado 0x407570: período<0 estático; no deadline
-    //    avança um frame (deadline += período, sem recuperar
-    //    atraso) e reaplica se o mouse está na janela (host).
+    // 1) Animated cursor 0x407570: period<0 static; at the deadline
+    //   advances one frame (deadline += period, without catching up
+    //   lag) and reapplies if the mouse is in the window (host).
     if (cursorPeriodMs_ >= 0 && cursorCount_ > 0 &&
         nowMs >= cursorDeadlineMs_) {
         cursorDeadlineMs_ += cursorPeriodMs_;
@@ -2060,14 +2060,14 @@ std::vector<std::string> RenderService::tick(int64_t nowMs) {
                       " slot=" + num(cursorSlot()) + t);
     }
 
-    // 2) Registros FX 0x402850 (display+0x3c), todo tick: gates
-    //    rec[0]!=0, rec[5]==0, rec[3]==0 (senão rec[3]--); passo
-    //    rec[2]++ com wrap em rec[1]; blit da fatia LUT[rec[2]]
-    //    (mesma fatia do render pass 0x39); novo delay é o byte
-    //    que segue o u16 da LUT em disco (runtime rec+0x18+8*step,
-    //    lido pelo loader FUN_00402960), ou rand()&0x3f se zero
-    //    (CRT MSVC,
-    //    seed default 1 — modelo; srand do original sem prova).
+    // 2) FX records 0x402850 (display+0x3c), every tick: gates
+    //   rec[0]!=0, rec[5]==0, rec[3]==0 (else rec[3]--); step
+    //   rec[2]++ with wrap at rec[1]; blit of the LUT[rec[2]] slice
+    //   (same slice as the 0x39 render pass); new delay is the byte
+    //   following the LUT u16 on disk (runtime rec+0x18+8*step,
+    //   read by loader FUN_00402960), or rand()&0x3f if zero
+    //   (MSVC CRT,
+    //   default seed 1 — model; original's srand unproven).
     if (fxImage_) {
         for (size_t i = 0; i < fxImage_->fx.size() &&
                            i < fxRuntime_.size(); ++i) {
@@ -2091,26 +2091,26 @@ std::vector<std::string> RenderService::tick(int64_t nowMs) {
         }
     }
 
-    // 3) Contador display+0x202c-- (0x40f4b6), antes do switch.
+    // 3) Counter display+0x202c-- (0x40f4b6), before the switch.
     if (counter202c_ > 0) --counter202c_;
 
-    // 4) Switch pelo opcode pendente (0x40f4a0): reset assíncrono
-    //    op=-1 ao concluir. Sem pendente, nada (default 0x40fe77).
+    // 4) Switch on the pending opcode (0x40f4a0): async reset
+    //   op=-1 on completion. With nothing pending, nothing (default 0x40fe77).
     if (pending_.op < 0) return log;
     auto conclude = [&](const std::string& extra) {
-        log.push_back("TICK conclui op=0x" +
+        log.push_back("TICK completes op=0x" +
                       [&] { char b[8]; std::snprintf(b, sizeof(b), "%02x",
                                                      pending_.op);
                             return std::string(b); }() +
-                      extra + t + " (op=-1, reset assincrono)");
+                      extra + t + " (op=-1, asynchronous reset)");
         pending_ = Pending{};
         ++stats_.tickConcludes;
     };
     switch (pending_.op) {
         case 0x24: case 0x32: case 0x35: case 0x3c: {
-            // Fade stepper 0x40f4f4: interpola 1..247 em
-            // currentPalette() durante a espera e aplica o
-            // destino ao concluir (elapsed>=dur).
+            // Fade stepper 0x40f4f4: interpolates 1..247 in
+            // currentPalette() during the wait and applies the
+            // destination on completion (elapsed>=dur).
             const int64_t elapsed = nowMs - pending_.startMs;
             if (elapsed >= pending_.durMs) {
                 if (pending_.op == 0x35) bgVisible_ = true; // +0x1824=1
@@ -2120,9 +2120,9 @@ std::vector<std::string> RenderService::tick(int64_t nowMs) {
             break;
         }
         case 0x36: {
-            // Stepper 0x410d40: uma fase por tick (+ delay s3
-            // ticks entre fases), copiando os pixels da fase
-            // (secao 64); 0x20 total=-1 nunca copia nem conclui.
+            // Stepper 0x410d40: one phase per tick (+ s3 delay
+            // ticks between phases), copying the phase's pixels
+            // (section 64); 0x20 total=-1 never copies nor completes.
             if (pending_.total < 0) break;
             if (pending_.wait > 0) { --pending_.wait; break; }
             if (pending_.phase < pending_.total)
@@ -2131,25 +2131,25 @@ std::vector<std::string> RenderService::tick(int64_t nowMs) {
             pending_.wait = pending_.delayTicks;
             if (pending_.phase >= pending_.total) {
                 completeFxAnim();
-                conclude(" fases=" + num(pending_.total));
+                conclude(" phases=" + num(pending_.total));
             } else
-                log.push_back("TICK fx36 fase=" + num(pending_.phase) +
+                log.push_back("TICK fx36 phase=" + num(pending_.phase) +
                               "/" + num(pending_.total) + t);
             break;
         }
         case 0x3a: {
-            // Dissolve 0x413110: uma célula 8x8 por tick, ordem
-            // aleatória no original (rand); modelo determinístico
-            // só conta as 64 células (pixels já no estado final).
+            // Dissolve 0x413110: one 8x8 cell per tick, random
+            // order in the original (rand); the deterministic model
+            // only counts the 64 cells (pixels already in the final state).
             ++pending_.phase;
             if (pending_.phase >= pending_.total)
-                conclude(" celulas=64");
+                conclude(" cells=64");
             break;
         }
         case 0x3b: {
-            // Shake 0x40f719: counter>=count restaura e conclui;
-            // senão state 0:-d->1, 1:+d->2, 2:-d,counter++->1, e
-            // display+0x202c=2 a cada tick de animação.
+            // Shake 0x40f719: counter>=count restores and completes;
+            // otherwise state 0:-d->1, 1:+d->2, 2:-d,counter++->1, and
+            // display+0x202c=2 on each animation tick.
             if (pending_.counter >= pending_.count) {
                 pending_.offX = pending_.offY = 0;
                 conclude(" shake count=" + num(pending_.count) +
@@ -2177,8 +2177,8 @@ std::vector<std::string> RenderService::tick(int64_t nowMs) {
             break;
         }
         case 0x83: case 0x8a: {
-            // Espera 0x40f869: conclui quando +0x202c chega a 0.
-            if (counter202c_ == 0) conclude(" espera202c=0");
+            // Wait 0x40f869: completes when +0x202c reaches 0.
+            if (counter202c_ == 0) conclude(" wait202c=0");
             break;
         }
         default:
@@ -2190,8 +2190,8 @@ std::vector<std::string> RenderService::tick(int64_t nowMs) {
 std::vector<std::string> RenderService::observeStep(const VmStep& step,
                                                     const ScriptVM& vm) {
     std::vector<std::string> log;
-    // Passo seguinte ja e depois do stepper (VM congelada no
-    // original): finalizar mantem o scripted deterministico.
+    // The next step is already after the stepper (VM frozen in the
+    // original): finishing keeps scripted deterministic.
     finishPendingFx();
     if (step.opcode != 0x32 && step.opcode != 0x35 &&
         step.opcode != 0x3c)
@@ -2202,15 +2202,15 @@ std::vector<std::string> RenderService::observeStep(const VmStep& step,
     if (step.opcode == 0x83 || step.opcode == 0x89)
         counter202c_ = vm.displayField202C();
     if (step.opcode == 0x83 || step.opcode == 0x8a)
-        installPending(step.opcode); // espera +0x202c==0 no tick
+        installPending(step.opcode); // waits +0x202c==0 on the tick
     if (step.render) {
         auto lines = apply(*step.render, &vm);
         log.insert(log.end(), lines.begin(), lines.end());
     }
     if (step.opcode == 0x70 || step.opcode == 0x76 ||
         step.opcode == 0x71) {
-        // Camada de texto completo pt-br (secao 66): so exibicao,
-        // chaveada por membro+pc e conferida contra o encurtado.
+        // Full pt-br text layer (section 66): display only,
+        // keyed by member+pc and checked against the shortened text.
         std::vector<uint8_t> body = vm.winctxBody();
         if (portuguese_) {
             std::vector<uint8_t> full;
@@ -2226,8 +2226,8 @@ std::vector<std::string> RenderService::observeStep(const VmStep& step,
                                     vm.winctxCursorY(), false, &vm);
             log.insert(log.end(), lines.begin(), lines.end());
         } else if (vm.winctxActive() && vm.winctxPhoneMode()) {
-            // Caixa de diálogo provada nos fluxos: rect 16,328,496,64
-            // antes do 0x70; cursor modelado no recuo interno.
+            // Dialog box proven in the flows: rect 16,328,496,64
+            // before 0x70; cursor modeled at the inner indent.
             auto lines = drawWinctx(body, 24, 336, true, &vm);
             log.insert(log.end(), lines.begin(), lines.end());
         }
@@ -2235,39 +2235,39 @@ std::vector<std::string> RenderService::observeStep(const VmStep& step,
     return log;
 }
 
-// Sobreposicao de graficos pt-br (secoes 56-57): rotulos que vivem
-// dentro dos sprites MRS e nao mudam com o idioma do script.
-// Desenho do port sobre uma copia do frame apresentado; asset e
-// screen interna intactos. Cada grupo so desenha com sonda de
-// pixel do painel casando na tela corrente, e paineis do atlas
-// WINDOW tambem exigem o recorte rastreado na copia 0x36 sub=2.
-// Fora de pt-br a copia e byte-identica.
+// pt-br chart overlay (sections 56-57): labels that live
+// inside the MRS sprites and do not change with the script language.
+// Port drawing over a copy of the presented frame; asset and
+// internal screen untouched. Each group only draws with a panel
+// pixel probe matching on the current screen, and WINDOW atlas panels
+// also require the cutout tracked in the 0x36 sub=2 copy.
+// Outside pt-br the copy is byte-identical.
 //
-// Qualidade (secao 57, bug da 0.1.27): a
-// versao anterior cobria retangulo menor que o rotulo original
-// (passo de linha 18 contra 16 do titulo, largura curta no
-// status) e reduzia o glifo de dialogo com OR de colunas/linhas,
-// deformando letra, acento e cedilha e deixando resto do ingles
-// entre linhas. Agora: retangulo cobre a extensao inteira do
-// rotulo original medida nas capturas em ingles, a tinta original
-// e apagada por inpaint (pixel mais perto da cor da tinta que do
-// fundo vira o fundo vizinho da mesma linha, preservando padrao
-// do painel como o brilho dos botoes da agenda) e o texto PT e
-// desenhado 1:1 com fonte pequena propria com alfa
-// (small_font_data.hpp), sem nenhuma reducao de glifo.
+// Quality (section 57, 0.1.27 bug): the
+// previous version covered a smaller rectangle than the original label
+// (line step 18 against the title's 16, short width in
+// status) and shrank the dialog glyph with column/row OR,
+// deforming letters, accents and cedilla and leaving English remains
+// between lines. Now: the rectangle covers the full extent of the
+// original label measured in the English captures, the original ink
+// is erased by inpaint (a pixel closer to the ink color than to the
+// background becomes the neighboring background of the same row, preserving the
+// panel pattern such as the schedule buttons' sheen) and the PT text is
+// drawn 1:1 with its own small alpha font
+// (small_font_data.hpp), with no glyph shrinking at all.
 Surface RenderService::presentedFrame() const {
     Surface out = screen_;
     overlayLabels_ = 0;
-    // Retangulos da sobreposicao PT sao camada do port: nao
-    // resolvem na paleta do script, senao a tinta inglesa apagada
-    // pelo inpaint volta (indice 15 branco) e o texto PT some
-    // (indice do painel). Fora da sobreposicao, paleta vale.
+    // PT overlay rectangles are a port layer: they do not
+    // resolve in the script palette, otherwise the English ink erased
+    // by inpaint comes back (index 15 white) and the PT text vanishes
+    // (panel index). Outside the overlay, the palette applies.
     std::vector<uint8_t> overlayMask(out.px.size(), 0);
     auto applyPaletteTo = [&](Surface& surf,
                               const std::vector<uint8_t>& mask) {
-        // Frame indexado do original: indice 1..247 resolve na
-        // paleta ativa/interpolada. A screen RGBA interna nao e
-        // tocada, para copias do script nao herdarem o tom.
+        // Original's indexed frame: index 1..247 resolves in the
+        // active/interpolated palette. The internal RGBA screen is not
+        // touched, so script copies do not inherit the tone.
         const PaletteTable pal = currentPalette();
         for (size_t i = 0; i < surf.px.size() && i < screenIdx_.size();
              ++i) {
@@ -2300,8 +2300,8 @@ Surface RenderService::presentedFrame() const {
                   db = int(a.b) - b.b;
         return dr * dr + dg * dg + db * db;
     };
-    // Apaga a tinta original do retangulo e desenha o texto PT
-    // centrado, com mistura alfa, na cor do rotulo original.
+    // Erases the rectangle's original ink and draws the PT text
+    // centered, with alpha blending, in the original label's color.
     auto label = [&](int x, int y, int w, int h, Rgba bg, Rgba ink,
                      const std::string& text, Rgba color, bool big,
                      bool alignLeft = false, bool tiny = false,
@@ -2369,18 +2369,18 @@ Surface RenderService::presentedFrame() const {
     const Rgba kBlack{0, 0, 0, 255};
     const Rgba kWhite{255, 255, 255, 255};
 
-    // Painel de status + caixa de data (moldura MAIN/WINDOW).
-    // Caixa preta do rotulo x527-569 (moldura x521-526,
-    // separador x570, numero a partir de x606), linhas y6-24,
-    // passo 48. Secao 59: na 0.1.29 o texto PT comecava em
-    // x528, encostado na moldura, enquanto o ingles comeca em
-    // x537 (folga de 10 px); o espaco livre a direita foi
-    // marcado e o texto empurrado para dentro. Agora o
-    // texto comeca em x536 (folga de 9 px, como o ingles) e o
-    // separador e redesenhado em x584, usando o preto vazio
-    // entre o separador original e o numero: APAR\xcaNCIA
-    // (42 px) termina em x578, sem tocar moldura, separador
-    // novo ou numero. Fonte de 10 px da secao 58 mantida.
+    // Status panel + date box (MAIN/WINDOW frame).
+    // Label black box x527-569 (frame x521-526,
+    // separator x570, number from x606), rows y6-24,
+    // step 48. Section 59: in 0.1.29 the PT text started at
+    // x528, hugging the frame, while the English starts at
+    // x537 (10 px clearance); the free space on the right was
+    // marked and the text pushed inward. Now the
+    // text starts at x536 (9 px clearance, like the English) and the
+    // separator is redrawn at x584, using the empty black
+    // between the original separator and the number: APAR\xcaNCIA
+    // (42 px) ends at x578, without touching frame, new
+    // separator or number. Section 58's 10 px font kept.
     const bool status = near(516, 4, kPeach) && near(575, 16, kBlack) &&
                         near(575, 56, kBlack) && near(575, 216, kBlack);
     if (status) {
@@ -2388,8 +2388,8 @@ Surface RenderService::presentedFrame() const {
                                 "ESTUDOS", "FOR\xc7" "A", "ARTE"};
         for (int i = 0; i < 6; ++i) {
             const int y = 4 + i * 48;
-            // Apaga o separador original guardando o padrao de
-            // linhas para redesenha-lo em x584 apos o rotulo.
+            // Erases the original separator keeping the row
+            // pattern to redraw it at x584 after the label.
             bool sep[22];
             for (int ry = 0; ry < 22; ++ry) {
                 sep[ry] = near(570, y + ry, kBrown);
@@ -2402,15 +2402,15 @@ Surface RenderService::presentedFrame() const {
             for (int ry = 0; ry < 22; ++ry)
                 if (sep[ry]) out.put(584, y + ry, kBrown);
         }
-        // Data: so com texto de data presente (caixa vazia no nome
-        // e na lista CG tem bem menos marrom que a caixa cheia).
+        // Date: only with date text present (the empty box on the name
+        // and CG list has far less brown than the full box).
         if (countColor(520, 322, 632, 392, kBrown) > 900) {
             for (int ry = 322; ry < 392; ++ry)
                 for (int rx = 520; rx < 632; ++rx)
                     overlayMask[size_t(ry) * kGameW + rx] = 1;
-            // Atlas MOJI (secao 58): JUL src 168,80; AUG 200,80;
-            // SEP 168,96. So o srcX nao distingue JUL de SEP e
-            // AUG ficava sem traducao.
+            // MOJI atlas (section 58): JUL src 168,80; AUG 200,80;
+            // SEP 168,96. srcX alone does not distinguish JUL from SEP and
+            // AUG was left untranslated.
             const char* month =
                 dateMonthSrcX_ == 168 && dateMonthSrcY_ == 80  ? "JUL"
                 : dateMonthSrcX_ == 200 && dateMonthSrcY_ == 80 ? "AGO"
@@ -2419,9 +2419,9 @@ Surface RenderService::presentedFrame() const {
             if (month)
                 label(540, 326, 32, 20, kPeach, kBrown, month, kBrown,
                       false);
-            // Atlas MOJI: SUN..WED src y144, THU..SAT e HOLIDAY
-            // y160, colunas x128/152/176/200. So o srcX trocava
-            // QUI/SEX/SAB por DOM/SEG/TER.
+            // MOJI atlas: SUN..WED src y144, THU..SAT and HOLIDAY
+            // y160, columns x128/152/176/200. srcX alone swapped
+            // QUI/SEX/SAB for DOM/SEG/TER.
             const char* weekday = nullptr;
             if (dateWeekdaySrcY_ == 144)
                 weekday = dateWeekdaySrcX_ == 128   ? "DOM"
@@ -2438,11 +2438,11 @@ Surface RenderService::presentedFrame() const {
             if (weekday)
                 label(596, 326, 36, 20, kPeach, kBrown, weekday, kBrown,
                       false);
-            // Atlas MOJI completo (secao 58): MORNING 0,112;
+            // Complete MOJI atlas (section 58): MORNING 0,112;
             // DAY TIME 56,112; EVENING 112,112; NIGHT 168,112;
-            // EARLY MORNING 0,152; MIDNIGHT 56,152. O mapa
-            // anterior deslocava MORNING/DAY TIME/EVENING e
-            // nao cobria NIGHT nem MIDNIGHT.
+            // EARLY MORNING 0,152; MIDNIGHT 56,152. The previous
+            // map shifted MORNING/DAY TIME/EVENING and
+            // covered neither NIGHT nor MIDNIGHT.
             const char* period[2] = {nullptr, nullptr};
             if (datePeriodSrcY_ == 152 && datePeriodSrcX_ == 0) {
                 period[0] = "MANH\xc3";
@@ -2471,7 +2471,7 @@ Surface RenderService::presentedFrame() const {
         }
     }
 
-    // Painel da agenda (sprite SCAGUL).
+    // Schedule panel (SCAGUL sprite).
     if (near(100, 68, Rgba{238, 51, 102, 255}) &&
         near(16, 28, Rgba{238, 153, 136, 255})) {
         label(20, 18, 164, 24, kSalmon, kDarkBrown, "AGENDA DE HOJE",
@@ -2492,13 +2492,13 @@ Surface RenderService::presentedFrame() const {
               kDarkBrown, true);
     }
 
-    // Paineis do atlas WINDOW: recorte rastreado + fundo marrom.
-    // Linhas do original com passo 16 e tinta de 12 px de altura.
+    // WINDOW atlas panels: tracked cutout + brown background.
+    // Original rows with step 16 and 12 px tall ink.
     auto panel = [&](int sx, int sy, int px, int py) {
         return panelSrcX_ == sx && panelSrcY_ == sy &&
                near(px, py, kBrown);
     };
-    if (panel(0, 0, 260, 170)) {  // menu do titulo, dst 248,156
+    if (panel(0, 0, 260, 170)) {  // title menu, dst 248,156
         const char* items[5] = {"COME\xc7" "AR DO IN\xcd" "CIO", "CONTINUAR",
                                 "GALERIA CG", "SALA DE M\xdaSICA",
                                 "SAIR DO JOGO"};
@@ -2511,8 +2511,8 @@ Surface RenderService::presentedFrame() const {
         for (int i = 0; i < 4; ++i)
             label(206, 102 + i * 16, 140, 16, kBrown, kWhite, items[i],
                   kWhite, true);
-    } else if (panel(120, 208, 226, 122)) {  // sistema, dst 216,112
-        // Faixa do painel de menu atras do sistema.
+    } else if (panel(120, 208, 226, 122)) {  // system, dst 216,112
+        // Menu panel band behind the system.
         if (near(210, 104, kBrown))
             label(206, 102, 140, 14, kBrown, kWhite, "A\xc7\xc3O DE HOJE",
                   kWhite, false);
@@ -2520,32 +2520,32 @@ Surface RenderService::presentedFrame() const {
         for (int i = 0; i < 4; ++i)
             label(222, 118 + i * 16, 140, 16, kBrown, kWhite, items[i],
                   kWhite, true);
-    } else if (panel(424, 0, 200, 110)) {  // confirmar load
+    } else if (panel(424, 0, 200, 110)) {  // confirm load
         label(188, 102, 176, 16, kBrown, kWhite, "CARREGAR DADOS",
               kWhite, true);
         label(188, 118, 176, 16, kBrown, kWhite, "N\xc3O CARREGAR",
               kWhite, true);
-    } else if (panel(424, 56, 200, 110)) {  // confirmar save
+    } else if (panel(424, 56, 200, 110)) {  // confirm save
         label(188, 102, 176, 16, kBrown, kWhite, "SALVAR DADOS",
               kWhite, true);
         label(188, 118, 176, 16, kBrown, kWhite, "N\xc3O SALVAR",
               kWhite, true);
-    } else if (panel(344, 232, 380, 176)) {  // som OFF/ON, dst 360,160
+    } else if (panel(344, 232, 380, 176)) {  // sound OFF/ON, dst 360,160
         label(364, 166, 64, 16, kBrown, kWhite, "DESLIGADO", kWhite,
               false);
         label(364, 182, 64, 16, kBrown, kWhite, "LIGADO", kWhite,
               false);
-    } else if (panel(272, 120, 380, 192)) {  // tela YES/NO
+    } else if (panel(272, 120, 380, 192)) {  // YES/NO screen
         label(364, 182, 80, 16, kBrown, kWhite, "SIM", kWhite, true);
         label(364, 198, 80, 16, kBrown, kWhite, "N\xc3O", kWhite,
               true);
-    } else if (panel(360, 176, 290, 190)) {  // sair, dst 272,176
+    } else if (panel(360, 176, 290, 190)) {  // exit, dst 272,176
         label(276, 182, 96, 16, kBrown, kWhite, "CONTINUAR", kWhite,
               false);
         label(276, 198, 96, 16, kBrown, kWhite, "SAIR", kWhite, false);
     }
 
-    // Tela do nome (sprite NAME3): estrelas laterais ficam.
+    // Name screen (NAME3 sprite): side stars stay.
     if (near(60, 40, kPeach) && near(352, 248, kPeach) &&
         near(256, 340, kBlack)) {
         label(162, 38, 204, 20, kPeach, kBlack, "ESCOLHA SEU NOME",
@@ -2556,19 +2556,19 @@ Surface RenderService::presentedFrame() const {
               true);
     }
 
-    // CLICK MOUSE da tela de titulo (recorte dst 208,304).
+    // CLICK MOUSE on the title screen (cutout dst 208,304).
     if (near(220, 312, kWhite) && near(420, 312, kWhite) &&
         countColor(208, 304, 432, 320, kBlack) > 40)
         label(204, 302, 232, 20, kWhite, kBlack, "CLIQUE COM O MOUSE",
               kBlack, true);
 
-    // Lista CG: MANUAL/AUTO ja sao portugues; ETC. CG e texto do
-    // script em ingles, coberto aqui.
+    // CG list: MANUAL/AUTO are already Portuguese; ETC. CG is English
+    // script text, covered here.
     if (near(444, 208, kBrown) && near(100, 270, Rgba{68, 85, 119, 255}))
         label(60, 258, 88, 22, Rgba{68, 85, 119, 255}, kWhite,
               "OUTROS CG", kWhite, false);
 
-    // MUSIC ROOM (sprite CDPLAY1): marcacoes do aparelho.
+    // MUSIC ROOM (CDPLAY1 sprite): device markings.
     if (near(136, 224, Rgba{85, 85, 119, 255}) &&
         near(320, 224, Rgba{51, 51, 85, 255})) {
         label(120, 72, 48, 22, kBlack, kWhite, "LIGA", kWhite, false);
@@ -2577,14 +2577,14 @@ Surface RenderService::presentedFrame() const {
               kWhite, false);
     }
 
-    // Calendario da agenda (sprite CARENDA, secao 65): painel
-    // plano de 192x288 copiado para dst 200,8 nos tres meses
-    // (src 0/192/384,0; provado em captura JUL/AGO/SET). Mes
-    // corrente em branco no centro, vizinhos em botoes salmao:
-    // JUL so botao direito, AGO os dois, SET so o esquerdo.
-    // Sondas: moldura pessego, linha marrom y44, SUN vermelho e
-    // salmao dos botoes; agenda sem calendario, sala, titulo,
-    // menu, musica e CG nao casam (medido nas capturas).
+    // Schedule calendar (CARENDA sprite, section 65): flat
+    // 192x288 panel copied to dst 200,8 in the three months
+    // (src 0/192/384,0; proven in JUL/AUG/SEP captures). Current
+    // month in white in the center, neighbors on salmon buttons:
+    // JUL only right button, AUG both, SEP only the left.
+    // Probes: peach frame, brown line y44, red SUN and
+    // button salmon; schedule without calendar, room, title,
+    // menu, music and CG do not match (measured in the captures).
     const int calLeft = countColor(216, 24, 264, 40, kSalmon);
     const int calRight = countColor(328, 24, 376, 40, kSalmon);
     if (near(204, 12, kPeach) && near(388, 12, kPeach) &&
@@ -2594,7 +2594,7 @@ Surface RenderService::presentedFrame() const {
         const int month = calLeft > 200 && calRight > 200 ? 1
                           : calRight > 200                 ? 0
                                                            : 2;
-        // Cabecalho: JUL. ja e portugues; AUG.->AGO., SEP.->SET.
+        // Header: JUL. is already Portuguese; AUG.->AGO., SEP.->SET.
         if (month == 0) {
             label(328, 24, 48, 16, kSalmon, kDarkBrown, "AGO.",
                   kDarkBrown, false);
@@ -2609,8 +2609,8 @@ Surface RenderService::presentedFrame() const {
             label(265, 24, 62, 16, kBlack, kWhite, "SET.", kWhite,
                   false);
         }
-        // Dias da semana, celulas de 25 px; domingo em vermelho
-        // como o original, resto pessego.
+        // Weekdays, 25 px cells; Sunday in red
+        // like the original, the rest peach.
         const char* days[7] = {"DOM.", "SEG.", "TER.", "QUA.",
                                "QUI.", "SEX.", "S\xc1" "B."};
         for (int i = 0; i < 7; ++i) {
@@ -2618,7 +2618,7 @@ Surface RenderService::presentedFrame() const {
             label(208 + i * 25, 48, i == 6 ? 26 : 25, 20, kBlack, ink,
                   days[i], ink, false, false, true);
         }
-        // Eventos do mes (numero a esquerda fica intacto).
+        // Month events (number on the left stays intact).
         const Rgba kPink{255, 153, 221, 255};
         auto event = [&](int row, const char* text) {
             label(244, 216 + row * 24, 140, 16, kBlack, kPink, text,
@@ -2636,21 +2636,21 @@ Surface RenderService::presentedFrame() const {
             event(2, "PROVA DO MEIO DO PER\xcdODO");
         }
     }
-    // Placas de fundo em perspectiva (frente placas):
-    // lettering dentro do sprite, em plano inclinado/diagonal.
-    // Texto PT renderizado com a fonte pequena e deformado por
-    // homografia (quadrilatero da placa medido no sprite, que e
-    // copiado em xy=0,0: coordenada do sprite = coordenada da
-    // tela). Deteccao: sprite de cena rastreado no carregamento
-    // (sceneSprite_, 640x400) + sondas de pixel da placa na tela
-    // corrente; personagem sobre a placa derruba a sonda ou e
-    // protegido pela mascara de cores da placa (so pinta/apaga
-    // pixel cuja cor original e fundo/tinta da placa, distancia
-    // apertada: pele/cabelo/roupa nao casam). Logo/nome/numero
-    // nao sao tocados. Fora de pt-br nada disto roda.
+    // Perspective background signs (signs front):
+    // lettering inside the sprite, on a tilted/diagonal plane.
+    // PT text rendered with the small font and warped by
+    // homography (sign quadrilateral measured in the sprite, which is
+    // copied at xy=0,0: sprite coordinate = screen
+    // coordinate). Detection: scene sprite tracked on load
+    // (sceneSprite_, 640x400) + sign pixel probes on the current
+    // screen; a character over the sign drops the probe or is
+    // protected by the sign's color mask (only paints/erases
+    // pixels whose original color is sign background/ink, tight
+    // distance: skin/hair/clothes do not match). Logo/name/number
+    // are not touched. Outside pt-br none of this runs.
     {
         using Quad = std::array<std::array<double, 2>, 4>;
-        // Homografia quadrilatero -> quadrado unitario (solve 8x8).
+        // Quadrilateral -> unit square homography (8x8 solve).
         auto quadToUnit = [](const Quad& q, double m[9]) {
             double a[8][9] = {};
             const double u[4] = {0, 1, 1, 0};
@@ -2690,17 +2690,17 @@ Surface RenderService::presentedFrame() const {
             v = (m[3] * x + m[4] * y + m[5]) / d;
             return u >= 0 && u <= 1 && v >= 0 && v <= 1;
         };
-        // Apaga a tinta original dentro de eraseQuad e desenha o
-        // texto PT deformado para quad (TL,TR,BR,BL). variant:
-        // 0=fonte 10px, 1=13px, 2=15px. mask: cores da placa;
-        // pixel fora da mascara (personagem) nunca e tocado.
-        // Cor apresentada (paleta ativa) de um pixel da tela:
-        // placa em cena noturna nao pode brilhar com a cor do
-        // sprite; tinta/fundo pintados amostram a cor que a
-        // paleta da a placa original nesta cena.
-        // Amostra do frame apresentado (paleta aplicada), nao
-        // do indice isolado: copia com transparente fura o
-        // indice de alguns pixels e a amostra saia errada.
+        // Erases the original ink inside eraseQuad and draws the
+        // PT text warped to quad (TL,TR,BR,BL). variant:
+        // 0=10px font, 1=13px, 2=15px. mask: sign colors;
+        // a pixel outside the mask (character) is never touched.
+        // Presented color (active palette) of a screen pixel:
+        // a sign in a night scene must not shine with the sprite
+        // color; painted ink/background sample the color the
+        // palette gives the original sign in this scene.
+        // Samples from the presented frame (palette applied), not
+        // from the isolated index: a copy with transparent punches holes in
+        // some pixels' index and the sample came out wrong.
         Surface presented0 = out;
         applyPaletteTo(presented0,
                        std::vector<uint8_t>(out.px.size(), 0));
@@ -2733,8 +2733,8 @@ Surface RenderService::presentedFrame() const {
                 }
             x0 = std::max(x0, 0); y0 = std::max(y0, 0);
             x1 = std::min(x1, kGameW); y1 = std::min(y1, kGameH);
-            // Bitmap alfa do texto (fonte pequena, sem reducao de
-            // glifo antes da deformacao; amostragem bilinear).
+            // Text alpha bitmap (small font, no glyph
+            // shrinking before the warp; bilinear sampling).
             const auto& advance = variant == 0   ? kSmall10Advance
                                   : variant == 2 ? kSmall15Advance
                                                  : kSmall13Advance;
@@ -2780,7 +2780,7 @@ Surface RenderService::presentedFrame() const {
                         }
                     }
                     if (!inText) continue;
-                    // Bilinear no bitmap do texto.
+                    // Bilinear on the text bitmap.
                     const double bx = u * (tw - 1);
                     const double by = v * (kSmallGlyphH - 1);
                     const int ix = int(bx), iy = int(by);
@@ -2813,12 +2813,12 @@ Surface RenderService::presentedFrame() const {
         const Rgba kTan{187, 153, 102, 255};
         const Rgba kSignBrown{136, 102, 68, 255};
         if (sceneSprite_ == "MG100") {
-            // Hotel: arco HOTEL + logo UMS-PINK e nome/logo, fica.
-            // Placa esquerda 休憩/宿泊 (descanso/pernoite), face
-            // creme x58-92 y128-172, leve perspectiva; tracos de
-            // preco entre as linhas ficam.
-            // Sonda por contagem (medido: creme 931 no sprite;
-            // ponto isolado cai em tinta/transparente).
+            // Hotel: HOTEL arch + UMS-PINK logo and name/logo, stays.
+            // Left sign 休憩/宿泊 (rest/overnight stay), cream
+            // face x58-92 y128-172, slight perspective; price
+            // strokes between the lines stay.
+            // Probe by count (measured: cream 931 in the sprite;
+            // an isolated point lands on ink/transparent).
             if (near(62, 140, kCream) &&
                 countColor(58, 128, 93, 173, kCream) > 400) {
                 signText(Quad{{{63, 129}, {92, 131}, {92, 146},
@@ -2836,10 +2836,10 @@ Surface RenderService::presentedFrame() const {
                          {kCream, kSignBrown, kTan, kWhite},
                          presentedAt(62, 140), presentedAt(77, 140));
             }
-            // Placa direita プレゼントSHOP (loja de presentes)
-            // sobre o logo UMS-PINK (logo fica); topo inclinado
-            // y118->128. Sondas espalhadas: personagem sobre a
-            // placa (galeria OUTROS) derruba a deteccao.
+            // Right sign プレゼントSHOP (gift shop)
+            // over the UMS-PINK logo (logo stays); tilted top
+            // y118->128. Spread-out probes: a character over the
+            // sign (OUTROS gallery) drops the detection.
             if (near(395, 135, kTan) && near(365, 140, kTan) &&
                 near(395, 180, kTan) &&
                 countColor(330, 125, 400, 165, kTan) > 900) {
@@ -2852,7 +2852,7 @@ Surface RenderService::presentedFrame() const {
                          presentedAt(365, 140),
                          presentedAt(77, 140));
             }
-            // Oval マニアのお店 (loja da mania), coracao fica.
+            // Oval マニアのお店 (mania shop), heart stays.
             if (countColor(440, 78, 500, 112, kTan) > 250) {
                 signText(Quad{{{444, 81}, {476, 81}, {476, 93},
                                {444, 93}}},
@@ -2870,9 +2870,9 @@ Surface RenderService::presentedFrame() const {
                          presentedAt(472, 88), presentedAt(77, 140));
             }
         } else if (sceneSprite_ == "CG050") {
-            // Faixa diagonal バーゲン (promocao), cortada pelo
-            // cabelo: mascara de cores da faixa protege o cabelo
-            // e a palavra cabe no trecho visivel.
+            // Diagonal banner バーゲン (sale), cut by the
+            // hair: the banner's color mask protects the hair
+            // and the word fits in the visible stretch.
             const Rgba kBanner{255, 204, 119, 255};
             const Rgba kBannerInk{238, 51, 102, 255};
             if (near(20, 110, kBanner) && near(25, 125, kBanner) &&
@@ -2889,8 +2889,8 @@ Surface RenderService::presentedFrame() const {
                          presentedAt(20, 110), presentedAt(57, 71));
             }
         } else if (sceneSprite_ == "BG060") {
-            // CARD na ranhura do aparelho, diagonal ~40 graus;
-            // seta vermelha e ranhura ficam.
+            // CARD in the device slot, diagonal ~40 degrees;
+            // red arrow and slot stay.
             const Rgba kCardBg{255, 204, 187, 255};
             const Rgba kCardInk{85, 85, 102, 255};
             if (near(350, 180, Rgba{102, 153, 119, 255}) &&
@@ -2909,17 +2909,17 @@ Surface RenderService::presentedFrame() const {
             }
         }
     }
-    // Blackjack da loja dos fundos (membro SHOP): mesa BJ_BG
-    // copiada para dst 8,8 (512x288) com a caixa WIN POINT
-    // (interior preto x31-112, y120-183; numeros a direita e
-    // embaixo ficam intactos) e os baloes do atlas TRUMP2
-    // (120x96 em dst 8,16 e dst 8,192: WIN! src 344,8,
-    // LOSE src 472,8, DRAW src 344,112; na vitoria WIN! embaixo
-    // e LOSE em cima, na derrota invertidos, no empate DRAW nos
-    // dois). Deteccao pela mesa verde + moldura/interior da caixa
-    // e, em cada balao, pela cor da tinta do rotulo (vermelho
-    // WIN!, azul LOSE, salmao DRAW), medida nas capturas da rota
-    // legitima agenda SHOPPING -> back streets -> play a game.
+    // Back-street shop blackjack (SHOP member): BJ_BG table
+    // copied to dst 8,8 (512x288) with the WIN POINT box
+    // (black interior x31-112, y120-183; numbers on the right and
+    // below stay intact) and the TRUMP2 atlas balloons
+    // (120x96 at dst 8,16 and dst 8,192: WIN! src 344,8,
+    // LOSE src 472,8, DRAW src 344,112; on a win WIN! below
+    // and LOSE above, on a loss swapped, on a draw DRAW in
+    // both). Detection by the green table + box frame/interior
+    // and, in each balloon, by the label ink color (red
+    // WIN!, blue LOSE, salmon DRAW), measured in captures of the legitimate
+    // route schedule SHOPPING -> back streets -> play a game.
     const Rgba kTableGreen{102, 153, 119, 255};
     if (countColor(400, 20, 510, 280, kTableGreen) > 20000 &&
         near(60, 124, kPeach) && near(26, 150, kSalmon) &&
@@ -2927,7 +2927,7 @@ Surface RenderService::presentedFrame() const {
         countColor(32, 128, 84, 160, kWhite) > 200) {
         label(31, 126, 54, 34, kBlack, kWhite, "PONTOS", kWhite,
               true);
-        // O T de POINT vai ate x98, abaixo dos digitos.
+        // The T of POINT goes to x98, below the digits.
         label(85, 144, 22, 16, kBlack, kWhite, "", kWhite, true);
         const Rgba kWinRed{238, 51, 102, 255};
         const Rgba kLoseBlue{68, 85, 119, 255};
@@ -2959,9 +2959,9 @@ Surface RenderService::presentedFrame() const {
 }
 
 uint64_t RenderService::frameHash() const {
-    // Hash do frame apresentado (paleta + sobreposicao PT), nao
-    // da screen interna: tom de noite muda o hash mesmo sem
-    // nenhum pixel RGBA novo ser desenhado.
+    // Hash of the presented frame (palette + PT overlay), not
+    // of the internal screen: a night tone changes the hash even with no
+    // new RGBA pixel drawn.
     const Surface presented = presentedFrame();
     uint64_t hash = 1469598103934665603ull;
     for (const Rgba& c : presented.px) {
@@ -2978,7 +2978,7 @@ std::vector<uint8_t> RenderService::pngBytes() const {
     std::vector<uint8_t> raw;
     raw.reserve(size_t(screen_.h) * (1 + size_t(screen_.w) * 3));
     for (int y = 0; y < screen_.h; ++y) {
-        raw.push_back(0);  // filtro none
+        raw.push_back(0);  // none filter
         for (int x = 0; x < screen_.w; ++x) {
             const Rgba c = presented.px[size_t(y) * screen_.w + x];
             raw.push_back(c.r);
@@ -2986,7 +2986,7 @@ std::vector<uint8_t> RenderService::pngBytes() const {
             raw.push_back(c.b);
         }
     }
-    // zlib com blocos stored (sem compressão): determinístico e simples.
+    // zlib with stored blocks (no compression): deterministic and simple.
     std::vector<uint8_t> idat = {0x78, 0x01};
     size_t pos = 0;
     while (pos < raw.size()) {

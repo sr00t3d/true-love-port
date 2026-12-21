@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Icone/background PS4/PS3 fieis a arte do jogo TrueLove.
+"""PS4/PS3 icon/background faithful to the TrueLove game art.
 
-Base: captura real da tela de titulo do jogo (title_splash.png, 640x400,
-sem menu). A arte do jogo mesmo e usada no pacote privado; risco de direito
-autoral declarado no README dos ports. Nada publico.
+Base: a real capture of the game title screen (title_splash.png,
+640x400, no menu). The game art itself is used in the private
+package; copyright risk declared in the ports' README. Nothing public.
 
-Limpeza minima sobre a captura: apaga o "CLICK MOUSE" e o selo X da
-interface do port (fundo branco original), restaura a moldura rosa.
-Credito discreto do port no rodape do background.
+Minimal cleanup over the capture: erases the "CLICK MOUSE" text and
+the X badge from the port interface (original white background),
+restores the pink frame. Discreet port credit in the background footer.
 """
 import os
 import sys
@@ -22,9 +22,9 @@ FONT = "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf"
 def clean_splash(src, menu_src=None):
     img = Image.open(src).convert("RGB")  # 640x400
     if menu_src and os.path.exists(menu_src):
-        # Rodape da captura do titulo com menu (1280x800, 2x exato):
-        # mesmo rodape original, sem CLICK MOUSE nem selo X do port,
-        # com SOFTWARE HOUSE PARSLEY 1996,1999 inteiro.
+        # Footer from the title-with-menu capture (1280x800, exact 2x):
+        # the same original footer, without CLICK MOUSE or the port's
+        # X badge, with SOFTWARE HOUSE PARSLEY 1996,1999 complete.
         menu = Image.open(menu_src).convert("RGB").resize(
             (640, 400), Image.NEAREST)
         img.paste(menu.crop((0, 278, 640, 400)), (0, 278))
@@ -36,7 +36,7 @@ def clean_splash(src, menu_src=None):
 
 
 def background(splash, path):
-    """1920x1080: arte do titulo em destaque sobre o branco do jogo."""
+    """1920x1080: title art featured over the game's white."""
     art = splash.resize((1728, 1080), Image.LANCZOS)
     img = Image.new("RGB", (1920, 1080), (255, 255, 255))
     img.paste(art, (96, 0))
@@ -49,7 +49,7 @@ def background(splash, path):
 
 
 def icon_ps4(splash, path):
-    """512x512: logo True Love (katakana + script + floreio) inteiro."""
+    """512x512: the whole True Love logo (katakana + script + flourish)."""
     logo = splash.crop((0, 48, 640, 262))  # 640x214
     img = Image.new("RGB", (640, 640), (255, 255, 255))
     img.paste(logo, (0, 213))
@@ -61,7 +61,7 @@ def icon_ps4(splash, path):
 
 
 def icon_ps3(splash, path):
-    """320x176: tela de titulo inteira enquadrada."""
+    """320x176: the whole title screen framed."""
     art = splash.resize((282, 176), Image.LANCZOS)
     img = Image.new("RGB", (320, 176), (255, 255, 255))
     img.paste(art, (19, 0))
@@ -70,7 +70,7 @@ def icon_ps3(splash, path):
 
 
 def pic0_ps3(splash, path):
-    """Overlay XMB 1000x560 com alfa: placa do logo no canto inferior."""
+    """1000x560 XMB overlay with alpha: logo plate in the lower corner."""
     img = Image.new("RGBA", (1000, 560), (0, 0, 0, 0))
     logo = splash.crop((0, 48, 640, 262)).resize((560, 187), Image.LANCZOS)
     plate = Image.new("RGBA", (584, 235), (255, 255, 255, 255))

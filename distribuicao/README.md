@@ -1,114 +1,119 @@
-# TrueLove: arquivos de distribuição
+# TrueLove: distribution files
 
-Os três arquivos ficam na **raiz do repositório**. São para quem
-tem a **cópia original** do True Love jogar com a engine nova (versão 0.1.37: Linux, Windows, PS3 e PS4, mesmo
-núcleo). Nenhum deles contém arquivo do jogo
-(`DATE`, `DATG`, `MRS`, `MIDI`, `EFF`, `SAVE`, `END`), por direitos
-autorais: os três pedem a pasta da sua cópia, conferem os arquivos
-por tamanho e SHA-256 e param com erro claro se algo faltar ou não
-bater. Nada é baixado e nada é enviado para a internet. Os seus
-originais nunca são modificados, e o seu save nunca é apagado ao
-instalar ou atualizar.
+The three files are in the **root of the repository**. They are for
+anyone who owns an **original copy** of True Love to play it with the
+new engine (version 0.1.37: Linux, Windows, PS3 and PS4, same core).
+None of them contains any game files
+(`DATE`, `DATG`, `MRS`, `MIDI`, `EFF`, `SAVE`, `END`), for copyright
+reasons: all three ask for the folder of your copy, check the files
+by size and SHA-256, and stop with a clear error if anything is
+missing or does not match. Nothing is downloaded and nothing is sent
+over the internet. Your originals are never modified, and your save
+is never deleted when installing or updating.
 
-## O que você precisa ter
+## What you need
 
-- A pasta da sua cópia legítima do jogo, com `DATE`, `DATG`, `MRS`,
-  `MIDI` e `EFF`. Sem ela os três param com erro, eles não baixam
-  o jogo de lugar nenhum.
-- Para o `.pkg`: um PS3 com HEN/CFW ou o RPCS3, ou um PS4 com
-  jailbreak + GoldHEN ou o shadPS4. Não atualize o firmware do
-  console sem conferir antes se o desbloqueio continua possível.
+- The folder of your legitimate copy of the game, with `DATE`,
+  `DATG`, `MRS`, `MIDI` and `EFF`. Without it, all three stop with an
+  error; they do not download the game from anywhere.
+- For the `.pkg`: a PS3 with HEN/CFW or RPCS3, or a PS4 with a
+  jailbreak + GoldHEN or shadPS4. Do not update the console firmware
+  without first checking whether the jailbreak is still possible.
 
-Qual arquivo usar: Linux → o instalador `.sh`; Windows → o
-atualizador de engine; quer jogar no PS3/PS4 → o conversor de pkg
-(roda no Windows).
+Which file to use: Linux → the `.sh` installer; Windows → the engine
+updater; want to play on PS3/PS4 → the pkg converter (runs on
+Windows).
 
 ## 1. Linux: `TrueLove-Linux-instalar.sh`
 
-Monta a pasta jogável do port Linux com os seus arquivos.
+Builds the playable Linux port folder with your files.
 
 ```sh
 chmod +x TrueLove-Linux-instalar.sh
 ./TrueLove-Linux-instalar.sh
 ```
 
-Ele pergunta a pasta do jogo e onde montar (padrão `~/TrueLove`),
-extrai a engine (AppImage embutido), copia os seus arquivos,
-cria `jogar-truelove.sh` e o atalho **TrueLove** no menu de
-aplicativos. Sem senha e sem sudo. O save nasce em
-`~/.local/share/truelove` e nunca é tocado pelo instalador.
-Também aceita argumentos:
-`./TrueLove-Linux-instalar.sh [pasta-do-jogo] [pasta-destino]`
-(e `--force` para atualizar por cima de uma pasta existente).
+It asks for the game folder and where to build it (default
+`~/TrueLove`), extracts the engine (embedded AppImage), copies your
+files, and creates `jogar-truelove.sh` and the **TrueLove** shortcut
+in the applications menu. No password and no sudo. The save is
+created in `~/.local/share/truelove` and is never touched by the
+installer. It also accepts arguments:
+`./TrueLove-Linux-instalar.sh [game-folder] [destination-folder]`
+(and `--force` to update over an existing folder).
 
 ## 2. Windows: `TrueLove-Converter-Pkg-PS3-PS4.exe`
 
-Gera o pacote `.pkg` do TrueLove para **PS3** ou **PS4** com os
-arquivos do seu jogo dentro do pacote, no seu computador.
+Generates the TrueLove `.pkg` package for **PS3** or **PS4** with
+your game files inside the package, on your computer.
 
-Duplo clique, escolha `1` (PS3) ou `2` (PS4), aponte a pasta do
-jogo e a pasta onde guardar o `.pkg`.
+Double-click it, choose `1` (PS3) or `2` (PS4), and point it to the
+game folder and the folder where the `.pkg` will be saved.
 
-- PS3: gera `truelove-ps3.pkg` (RPCS3/debug) e
+- PS3: generates `truelove-ps3.pkg` (RPCS3/debug) and
   `truelove-ps3.gnpdrm.pkg` (HEN/CFW).
-- PS4: gera `IV0000-TRUL00001_00-TRUELOVEPS400000.pkg` com as
-  ferramentas do OpenOrbis embutidas, incluindo o runtime .NET
-  que elas precisam, não precisa instalar nada.
+- PS4: generates `IV0000-TRUL00001_00-TRUELOVEPS400000.pkg` with the
+  OpenOrbis tools embedded, including the .NET runtime they need;
+  there is nothing to install.
 
-Instale o `.pkg` no console destravado (GoldHEN no PS4, HEN/CFW
-no PS3) ou no emulador. O save nasce no console.
+Install the `.pkg` on the jailbroken console (GoldHEN on PS4,
+HEN/CFW on PS3) or in the emulator. The save is created on the
+console.
 
 ## 3. Windows: `TrueLove-Atualizar-Engine-Windows.exe`
 
-Atualiza a engine do jogo para a versão nova no Windows: monta a
-pasta `TrueLove-Nova` com `TrueLove.exe`, as DLLs, a tradução
-PT-BR própria e os arquivos do seu jogo em `gamefiles\`, pronta
-para duplo clique. Se a pasta já existir, ele pergunta antes de
-atualizar por cima; o seu save em `%APPDATA%\TrueLove` nunca é
-apagado.
+Updates the game engine to the new version on Windows: it builds the
+`TrueLove-Nova` folder with `TrueLove.exe`, the DLLs, the custom
+PT-BR translation and your game files in `gamefiles\`, ready to
+double-click. If the folder already exists, it asks before updating
+over it; your save in `%APPDATA%\TrueLove` is never deleted.
 
-## Idiomas
+## Languages
 
-Na abertura você escolhe English, Português (BR) ou Deutsch.
-O português usa a tradução própria do autor do port, incluída
-nos três arquivos; o alemão usa o `DATG` da sua cópia.
+At startup you choose English, Português (BR) or Deutsch.
+Portuguese uses the port author's own translation, included in all
+three files; German uses the `DATG` from your copy.
 
 ## Build
 
-`build-distribuicao.sh` gera os três arquivos a partir do código
-desta pasta, do AppImage limpo, do stage Windows limpo, dos
-templates PS3/PS4 sem jogo e das ferramentas do OpenOrbis
-(variáveis no cabeçalho do script). O montador de payload
-(`montar_payload.py`) recusa qualquer arquivo original do jogo.
+`build-distribuicao.sh` generates the three files from the code in
+this folder, the clean AppImage, the clean Windows stage, the PS3/PS4
+templates without the game, and the OpenOrbis tools (variables in the
+script header). The payload builder (`montar_payload.py`) refuses
+any original game file.
 
-## Onde fica o save
+## Where the save lives
 
-O save nunca acompanha o jogo e nasce na sua máquina/console:
-Linux `~/.local/share/truelove`, Windows `%APPDATA%\TrueLove`,
-PS3 `USRDIR/save/`, PS4 `/data/truelove/save/` (ou equivalente no
-USB). Instalar ou atualizar por cima não apaga o save.
+The save never travels with the game and is created on your
+machine/console: Linux `~/.local/share/truelove`, Windows
+`%APPDATA%\TrueLove`, PS3 `USRDIR/save/`, PS4 `/data/truelove/save/`
+(or the equivalent on USB). Installing or updating over an existing
+copy does not delete the save.
 
-## Se der erro de arquivo
+## If you get a file error
 
-Se um dos três disser que um arquivo falta ou não bate, confira se
-você apontou a pasta certa da sua cópia e se os cinco arquivos
-(`DATE`, `DATG`, `MRS`, `MIDI`, `EFF`) estão nela com esses nomes.
-Arquivo de outra versão do jogo pode não bater no SHA-256, nesse
-caso ele para de propósito, em vez de montar um jogo quebrado.
+If one of the three says a file is missing or does not match, check
+that you pointed it to the right folder of your copy and that the
+five files (`DATE`, `DATG`, `MRS`, `MIDI`, `EFF`) are in it with
+those names. A file from another version of the game may not match
+the SHA-256; in that case it stops on purpose, instead of building a
+broken game.
 
-## Verificação
+## Verification
 
-- Instalador Linux testado com cópias descartáveis: monta a pasta,
-  atalho no menu e o jogo abriu no seletor de idioma.
-- Atualizador de engine e conversor testados numa VM Windows 11
-  limpa: pasta montada e jogo aberto (seletor, título, nome,
-  abertura, agenda em inglês e português, save/load pelo SYSTEM).
-- Pkg PS3 gerado pelo conversor instalado e iniciado no RPCS3
-  (HOME isolado): a VM do jogo iniciou e leu os gamefiles do usuário.
-  Na primeira abertura o RPCS3 compila os módulos e demora; a prova
-  usou decodificador interpretado só na bancada.
-- Pkg PS4 gerado pelo conversor extraído com PkgTool e iniciado no
-  shadPS4 (HOME isolado, piloto automático de bancada): seletor,
-  título e menu principal renderizados.
-- Hardware real PS3/PS4 e SmartScreen em download seguem sem prova:
-  emulador e VM são bancada, não o console nem um Windows real.
+- Linux installer tested with disposable copies: it builds the
+  folder and the menu shortcut, and the game opened at the language
+  selector.
+- Engine updater and converter tested in a clean Windows 11 VM:
+  folder built and game opened (selector, title, name entry, opening,
+  planner in English and Portuguese, save/load through SYSTEM).
+- PS3 pkg generated by the converter installed and started in RPCS3
+  (isolated HOME): the game VM started and read the user's gamefiles.
+  On first launch RPCS3 compiles the modules and takes a while; the
+  test used the interpreted decoder on the bench only.
+- PS4 pkg generated by the converter extracted with PkgTool and
+  started in shadPS4 (isolated HOME, bench autopilot): selector,
+  title and main menu rendered.
+- Real PS3/PS4 hardware and SmartScreen on download remain untested:
+  an emulator and a VM are a bench, not the console or a real
+  Windows install.

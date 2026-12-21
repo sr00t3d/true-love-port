@@ -1,46 +1,46 @@
 #!/bin/bash
-# Build dos tres arquivos de distribuicao do TrueLove:
-#   1. TrueLove-Linux-instalar.sh        (AppImage embutido)
+# Build the three TrueLove distribution files:
+#   1. TrueLove-Linux-instalar.sh        (embedded AppImage)
 #   2. TrueLove-Converter-Pkg-PS3-PS4.exe
 #   3. TrueLove-Atualizar-Engine-Windows.exe
-# Nenhum deles contem arquivo do jogo: quem usa traz a copia
-# original dele, conferida por tamanho e SHA-256 na execucao.
+# None of them contains any game files: users bring their own
+# original copy, checked by size and SHA-256 at runtime.
 #
-# Pre-requisitos em pasta do usuario (sem pacote de sistema):
-#   LLVM_MINGW   llvm-mingw extraido (x86_64-w64-mingw32-clang++)
-#   APPIMAGE     AppImage limpo do port Linux
-#   WIN_STAGE    pasta do zip Windows limpo (TrueLove.exe + DLLs)
-#   PS3_PKGDIR   ps3/build/pkg do build PS3 (template sem jogo)
-#   PS4_DIR      pasta ps4/ com eboot.bin, sce_sys, sce_module, assets
-#   OPENORBIS_WIN  bin/windows do OpenOrbis (create-gp4, PkgTool.Core)
-#   DIST_DIR     onde os tres arquivos nascem
+# Prerequisites in a user folder (no system packages):
+#   LLVM_MINGW   extracted llvm-mingw (x86_64-w64-mingw32-clang++)
+#   APPIMAGE     clean AppImage of the Linux port
+#   WIN_STAGE    folder of the clean Windows zip (TrueLove.exe + DLLs)
+#   PS3_PKGDIR   ps3/build/pkg from the PS3 build (template without the game)
+#   PS4_DIR      ps4/ folder with eboot.bin, sce_sys, sce_module, assets
+#   OPENORBIS_WIN  OpenOrbis bin/windows (create-gp4, PkgTool.Core)
+#   DIST_DIR     where the three files are created
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/.." && pwd)"
 VERSION="$(cat "$ROOT/VERSION")"
-: "${LLVM_MINGW:?defina LLVM_MINGW}"
-: "${APPIMAGE:?defina APPIMAGE}"
-: "${WIN_STAGE:?defina WIN_STAGE}"
-: "${PS3_PKGDIR:?defina PS3_PKGDIR}"
-: "${PS4_DIR:?defina PS4_DIR}"
-: "${OPENORBIS_WIN:?defina OPENORBIS_WIN}"
+: "${LLVM_MINGW:?set LLVM_MINGW}"
+: "${APPIMAGE:?set APPIMAGE}"
+: "${WIN_STAGE:?set WIN_STAGE}"
+: "${PS3_PKGDIR:?set PS3_PKGDIR}"
+: "${PS4_DIR:?set PS4_DIR}"
+: "${OPENORBIS_WIN:?set OPENORBIS_WIN}"
 DIST_DIR="${DIST_DIR:-$ROOT/dist}"
 mkdir -p "$DIST_DIR"
 CXX="$LLVM_MINGW/bin/x86_64-w64-mingw32-clang++"
 CXXFLAGS="-O2 -std=c++17 -static -Wall"
 
-# 1. Instalador Linux: script + AppImage em base64 apos __PAYLOAD__.
+# 1. Linux installer: script + AppImage in base64 after __PAYLOAD__.
 LINUX_SH="$DIST_DIR/TrueLove-Linux-instalar.sh"
 cp "$HERE/instalar-truelove-linux.sh" "$LINUX_SH"
 base64 -w 76 "$APPIMAGE" >> "$LINUX_SH"
 chmod +x "$LINUX_SH"
 echo "1. $LINUX_SH"
 
-# 2. Conversor pkg PS3/PS4.
+# 2. PS3/PS4 pkg converter.
 CONVERSOR="$DIST_DIR/TrueLove-Converter-Pkg-PS3-PS4.exe"
 "$CXX" $CXXFLAGS -o "$CONVERSOR" "$HERE/converter-pkg.cpp" \
   -lbcrypt -lshell32 -lole32
-# Template PS4 sem jogo: so os arquivos do port.
+# PS4 template without the game: only the port files.
 PS4_STAGE="$(mktemp -d)"
 mkdir -p "$PS4_STAGE/sce_sys/about" "$PS4_STAGE/sce_module" "$PS4_STAGE/assets/misc"
 cp "$PS4_DIR/eboot.bin" "$PS4_STAGE/"
@@ -63,7 +63,7 @@ python3 "$HERE/montar_payload.py" "$CONVERSOR" \
 rm -rf "$PS4_STAGE" "$FERR_STAGE"
 echo "2. $CONVERSOR"
 
-# 3. Atualizador da engine Windows.
+# 3. Windows engine updater.
 ATUALIZADOR="$DIST_DIR/TrueLove-Atualizar-Engine-Windows.exe"
 "$CXX" $CXXFLAGS -o "$ATUALIZADOR" "$HERE/atualizar-engine-windows.cpp" \
   -lbcrypt -lshell32 -lole32

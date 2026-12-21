@@ -1,15 +1,16 @@
 cmake_minimum_required(VERSION 3.10)
 project(TrueLoveLinuxPort VERSION 0.1.37)
 
-# SDL2 é necessário para o app jogável e o adaptador de UI; o inspetor
-# DAT é standalone (headless).
+# SDL2 is required for the playable app and the UI adapter; the DAT
+# inspector is standalone (headless).
 find_package(SDL2 QUIET)
 
-# libfluidsynth opcional (§29): com ela e uma soundfont GM do sistema
-# (dependência opcional, nunca empacotada), a música MIDI é
-# renderizada pela soundfont; sem ela, o build segue como antes e o
-# timbre é o sintetizador modelo. Desligar: -DTRUELOVE_WITH_FLUIDSYNTH=OFF
-option(TRUELOVE_WITH_FLUIDSYNTH "Render MIDI via libfluidsynth + soundfont GM do sistema" ON)
+# Optional libfluidsynth (section 29): with it and a system GM
+# soundfont (optional dependency, never packaged), MIDI music is
+# rendered by the soundfont; without it, the build proceeds as
+# before and the timbre is the model synth.
+# Turn off with: -DTRUELOVE_WITH_FLUIDSYNTH=OFF
+option(TRUELOVE_WITH_FLUIDSYNTH "Render MIDI via libfluidsynth + system GM soundfont" ON)
 set(TRUELOVE_FLUIDSYNTH_FOUND FALSE)
 if(TRUELOVE_WITH_FLUIDSYNTH)
     find_package(PkgConfig QUIET)
@@ -29,12 +30,12 @@ if(TRUELOVE_WITH_FLUIDSYNTH)
     endif()
 endif()
 if(TRUELOVE_FLUIDSYNTH_FOUND)
-    message(STATUS "libfluidsynth encontrada: timbre MIDI via soundfont GM do sistema quando presente")
+    message(STATUS "libfluidsynth found: MIDI timbre via system GM soundfont when present")
 else()
-    message(STATUS "libfluidsynth ausente/desligada: timbre MIDI modelo (fallback)")
+    message(STATUS "libfluidsynth absent/disabled: model MIDI timbre (fallback)")
 endif()
 
-# BGM assíncrono (§30): render da faixa em thread de fundo.
+# Asynchronous BGM (section 30): track rendering on a background thread.
 find_package(Threads REQUIRED)
 
 set(CMAKE_CXX_STANDARD 17)
@@ -46,34 +47,34 @@ set(TRUELOVE_CORE src/dat_reader.cpp src/script_vm.cpp src/save_reader.cpp
 
 set(TRUELOVE_TARGETS truelove_dat_inspect truelove_vm_selftest)
 
-# Inspetor/tracer dos containers de script (ferramenta de RE e testes).
+# Script container inspector/tracer (RE and test tool).
 add_executable(truelove_dat_inspect src/dat_inspect.cpp ${TRUELOVE_CORE})
 target_include_directories(truelove_dat_inspect PRIVATE src)
 target_compile_options(truelove_dat_inspect PRIVATE -Wall -Wextra -Wpedantic)
 
-# Selftest da VM (Fase K): snapshot/profundidade/0xc000/evento inválido.
+# VM selftest (Phase K): snapshot/depth/0xc000/invalid event.
 add_executable(truelove_vm_selftest src/vm_selftest.cpp ${TRUELOVE_CORE})
 target_include_directories(truelove_vm_selftest PRIVATE src)
 target_compile_options(truelove_vm_selftest PRIVATE -Wall -Wextra -Wpedantic)
 
 if(SDL2_FOUND)
-    # Fase J: aplicação jogável — VM real + UI + render + áudio + SAVE
-    # do jogador em diretório de estado (originais nunca escritos).
-    # O protótipo que lia o PE como bytecode foi aposentado para
-    # src/legacy/ e não faz parte do build.
+    # Phase J: playable application -- real VM + UI + render + audio
+    # + player SAVE in a state directory (originals never written).
+    # The prototype that read the PE as bytecode was retired to
+    # src/legacy/ and is not part of the build.
     add_executable(truelove src/app_main.cpp ${TRUELOVE_CORE})
     target_include_directories(truelove PRIVATE src)
     target_compile_options(truelove PRIVATE -Wall -Wextra -Wpedantic)
     target_link_libraries(truelove SDL2::SDL2 SDL2::SDL2main)
-    # Adaptador SDL da camada de UI (Fase G): janela/eventos reais
-    # alimentando o UiService e apresentando o framebuffer do
-    # RenderService (Fase H). Ferramenta de teste, não o app final.
+    # SDL adapter for the UI layer (Phase G): real window/events
+    # feeding UiService and presenting the RenderService framebuffer
+    # (Phase H). A test tool, not the final app.
     add_executable(truelove_ui src/ui_main.cpp ${TRUELOVE_CORE})
     target_include_directories(truelove_ui PRIVATE src)
     target_compile_options(truelove_ui PRIVATE -Wall -Wextra -Wpedantic)
     target_link_libraries(truelove_ui SDL2::SDL2 SDL2::SDL2main)
-    # Backend de áudio real (Fases I/J): SDL2_mixer opcional; sem ele o
-    # AudioService segue offline/silencioso explícito.
+    # Real audio backend (Phases I/J): SDL2_mixer optional; without
+    # it AudioService stays explicitly offline/silent.
     find_library(SDL2_MIXER_LIBRARY NAMES SDL2_mixer)
     if(SDL2_MIXER_LIBRARY)
         target_compile_definitions(truelove PRIVATE HAVE_SDL_MIXER)
@@ -82,9 +83,9 @@ if(SDL2_FOUND)
         target_link_libraries(truelove_ui ${SDL2_MIXER_LIBRARY})
     endif()
     install(TARGETS truelove RUNTIME DESTINATION bin)
-    # Traducao PT-BR propria incluida na distribuicao (secao 59):
-    # presente no repo/tarball em
-    # lang/pt-br-propria/, ausente na arvore de desenvolvimento.
+    # Own PT-BR translation included in the distribution (section
+    # 59): present in the repo/tarball under
+    # lang/pt-br-propria/, absent from the development tree.
     if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/lang/pt-br-propria/Datebr)
         install(FILES lang/pt-br-propria/Datebr
                 DESTINATION share/truelove/lang/pt-br-propria)

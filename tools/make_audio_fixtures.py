@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
-"""Gera fixtures sintéticas para o áudio (Fase I).
+"""Generate synthetic fixtures for audio (Phase I).
 
-Membros em tests/audio_archive:
+Members in tests/audio_archive:
   AUDIO.DAT   0x60 volume, 0x61 LOAD_MIDI M004 play, 0x64 WAV_LOAD
               SE_009 slot3 play loop0, 0x65 WAV_PLAY slot3,
               0x66 SE_SETUP SE_010, 0x67 SE_START, 0x63 STOP_MIDI.
   GATED.DAT   FLAG[7]=0 + LOAD_MIDI, FLAG[14]=0 + SE_SETUP/SE_START
-              (gates fiéis aos pseudos: pedido registado, sem som).
+              (gates faithful to the pseudocode: request recorded, no sound).
   MISSING.DAT LOAD_MIDI NOPE, WAV_LOAD SE_999, SE_SETUP SE_999,
-              SE_START (falhas tipadas, sem crash).
+              SE_START (typed failures, no crash).
   LOOP.DAT    WAV_LOAD SE_009 slot1 play loop=1 + WAV_PLAY loop=1
-              (sucesso+loop!=0 não encerra o turno, pseudo 0x40c9c0).
+              (success+loop!=0 does not end the turn, pseudocode 0x40c9c0).
 
-Uso: python3 tools/make_audio_fixtures.py
+Usage: python3 tools/make_audio_fixtures.py
 """
 import os
 import struct
@@ -74,9 +74,9 @@ def audio_member():
 
 def gated_member():
     code = b""
-    code += ins(0x4D, bytes([7, 0]))    # FLAG[7]=0: MIDI desligado
+    code += ins(0x4D, bytes([7, 0]))    # FLAG[7]=0: MIDI off
     code += ins(0x61, name_body("M004", bytes([0, 0])))
-    code += ins(0x4D, bytes([14, 0]))   # FLAG[14]=0: PCM desligado
+    code += ins(0x4D, bytes([14, 0]))   # FLAG[14]=0: PCM off
     code += ins(0x66, name_body("SE_010", bytes([0])))
     code += ins(0x67)
     code += bytes([0xFF, 0x00])
@@ -102,8 +102,8 @@ def loop_member():
 
 
 def synth_midi():
-    """SMF sintético mínimo (1 nota) para a fixture não depender do
-    MIDI real do jogo no pacote de distribuição."""
+    """Minimal synthetic SMF (1 note) so the fixture does not depend on
+    the real game MIDI in the distribution package."""
     track = (b"\x00\xff\x51\x03\x07\xa1\x20"      # tempo 500000 us
              b"\x00\x90\x3c\x64"                    # note on C4
              b"\x60\x80\x3c\x00"                    # +96 ticks, note off
@@ -113,7 +113,7 @@ def synth_midi():
 
 
 def synth_wav(samples=2205):
-    """PCM mono 22050 Hz 16-bit sintético (tom simples)."""
+    """Synthetic mono 22050 Hz 16-bit PCM (simple tone)."""
     import math
     data = b"".join(struct.pack(
         "<h", int(8000 * math.sin(2 * math.pi * 440 * i / 22050)))

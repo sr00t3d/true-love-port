@@ -1,20 +1,20 @@
-# Tradução PT-BR própria do TrueLove
+# The port's own PT-BR translation of True Love
 
-`Datebr` é a tradução brasileira feita para este port a partir
-do texto em inglês do jogo (11.610 corpos de texto, 117
-membros, incluindo MAGIK e YUMI; mesmo tamanho do `DATE`
-original, placeholders e âncoras preservados).
+`Datebr` is the Brazilian Portuguese translation made for this port
+from the game's English text (11,610 text bodies, 117
+members, including MAGIK and YUMI; the same size as the original
+`DATE`, with placeholders and anchors preserved).
 
-Ela acompanha a distribuição (tarball, AppImage limpo, este
-repositório, os pacotes Windows/PS3/PS4 e os três arquivos de
-distribuição na raiz do repositório): não existe outra tradução
-utilizável, a antiga, da SekaiVN, é
-velha e bugada e não é distribuída aqui. O seletor de idioma
-a encontra automaticamente; inglês e alemão usam os arquivos
-originais do usuário, nunca modificados.
+It ships with the distribution (tarball, clean AppImage, this
+repository, the Windows/PS3/PS4 packages and the three distribution
+files in the repository root): there is no other usable
+translation, and the old one, by SekaiVN, is
+outdated and buggy and is not distributed here. The language
+selector finds it automatically; English and German use the user's
+original files, never modified.
 
-Direitos: é obra derivada do texto original, cujos direitos
-pertencem aos seus detentores; este projeto não é afiliado a
-eles. A tradução não está sob a licença MIT do código do port
-nem é declarada livre de direitos de terceiro, ver `NOTICE`
-na raiz do pacote.
+Rights: it is a derivative work of the original text, whose rights
+belong to its holders; this project is not affiliated with
+them. The translation is not under the MIT license of the port's
+code, nor is it declared free of third-party rights; see `NOTICE`
+in the package root.

@@ -5,9 +5,9 @@
 #include <set>
 #include <stdexcept>
 
-// Limites de alocação: o corpus real tem no máximo 640x400 e membros de
-// até ~207 KB (MIDI). Os tetos abaixo são folgados para o jogo e ainda
-// rejeitam recurso corrompido sem alocação absurda.
+// Allocation limits: the real corpus is at most 640x400, with members of
+// up to ~207 KB (MIDI). The caps below are generous for the game and still
+// reject a corrupted resource without an absurd allocation.
 static constexpr size_t kMaxMemberBytes = 16u * 1024 * 1024;
 static constexpr uint32_t kMaxDimension = 4096;
 static constexpr size_t kMaxPixels = 4u * 1024 * 1024;
@@ -53,22 +53,22 @@ static std::string withExtension(std::string name, const char* ext) {
     return name;
 }
 
-// MRS (FUN_00413fd0, docs/mrs_footer.md): header 12 B, paleta 768 B
-// (especial + 246 triplas + 27 B descartados), máquina de tokens
-// literal/run-sólido/cópia-vertical até encher width*height, footer FX
-// opcional no fim. A tag 'CD'/'DO' não é validada pelo runtime; só o
-// byte [3] ∈ {0,4} é.
+// MRS (FUN_00413fd0, docs/mrs_footer.md): 12 B header, 768 B palette
+// (special + 246 triples + 27 B discarded), a token machine for
+// literal/solid-run/vertical-copy until width*height is filled, optional FX footer
+// at the end. The 'CD'/'DO' tag is not validated by the runtime; only
+// byte [3] ∈ {0,4} is.
 ResourceResult<MrsImage> decodeMrs(const std::string& name,
                                    const std::vector<uint8_t>& d) {
     if (d.size() > kMaxMemberBytes)
         return fail<MrsImage>(ResourceErrorKind::Corrupt,
-                              name + ": membro acima do limite de alocação");
+                              name + ": member above the allocation limit");
     if (d.size() < 12 + 768)
         return fail<MrsImage>(ResourceErrorKind::Truncated,
-                              name + ": MRS menor que header+paleta");
+                              name + ": MRS smaller than header+palette");
     if (d[3] != 0 && d[3] != 4)
         return fail<MrsImage>(ResourceErrorKind::Corrupt,
-                              name + ": byte [3] do header MRS inválido");
+                              name + ": invalid MRS header byte [3]");
     MrsImage img;
     img.name = name;
     img.width = le16(d, 4);
@@ -80,14 +80,14 @@ ResourceResult<MrsImage> decodeMrs(const std::string& name,
         img.height > kMaxDimension ||
         size_t(img.width) * img.height > kMaxPixels)
         return fail<MrsImage>(ResourceErrorKind::Corrupt,
-                              name + ": dimensões MRS fora dos limites");
-    // Paleta: especial + 246 triplas; mapeamento B+gbr fechado ao vivo.
+                              name + ": MRS dimensions out of bounds");
+    // Palette: special + 246 triples; B+gbr mapping pinned down live.
     img.special = {d[12], d[13], d[14]};
     auto display = [](const uint8_t* t) {
         return std::array<uint8_t, 4>{t[1], t[2], t[0], 255};
     };
     img.palette[0] = display(img.special.data());
-    img.palette[0][3] = 0; // índice 0 = transparente (mode!=0: 0 -> 0xF7)
+    img.palette[0][3] = 0; // index 0 = transparent (mode!=0: 0 -> 0xF7)
     for (int v = 1; v < 256; ++v) {
         const int idx = std::min(v - 1, 245);
         img.palette[v] = display(&d[15 + 3 * idx]);
@@ -98,7 +98,7 @@ ResourceResult<MrsImage> decodeMrs(const std::string& name,
     while (done < total) {
         if (pos >= d.size())
             return fail<MrsImage>(ResourceErrorKind::Truncated,
-                                  name + ": tokens MRS acabaram antes do bitmap");
+                                  name + ": MRS tokens ran out before the bitmap");
         const uint8_t flag = d[pos++];
         size_t count = 0;
         if ((flag & 0xC0) == 0) { // literal
@@ -106,53 +106,53 @@ ResourceResult<MrsImage> decodeMrs(const std::string& name,
             if (count == 0) {
                 if (pos >= d.size())
                     return fail<MrsImage>(ResourceErrorKind::Truncated,
-                                          name + ": literal MRS sem extensão");
+                                          name + ": MRS literal without an extension");
                 count = size_t(d[pos++]) + 0x40;
             }
             if (done + count > total)
                 return fail<MrsImage>(ResourceErrorKind::Corrupt,
-                                      name + ": token MRS passa do bitmap");
+                                      name + ": MRS token goes past the bitmap");
             if (pos + count > d.size())
                 return fail<MrsImage>(ResourceErrorKind::Truncated,
-                                      name + ": literal MRS truncado");
+                                      name + ": truncated MRS literal");
             std::copy(d.begin() + pos, d.begin() + pos + count,
                       img.pixels.begin() + done);
             pos += count;
-        } else if ((flag & 0x80) == 0) { // run sólido: repete pixel anterior
+        } else if ((flag & 0x80) == 0) { // solid run: repeats the previous pixel
             count = flag & 0x3F;
             if (count == 0) {
                 if (pos >= d.size())
                     return fail<MrsImage>(ResourceErrorKind::Truncated,
-                                          name + ": run MRS sem extensão");
+                                          name + ": MRS run without an extension");
                 count = size_t(d[pos++]) + 0x40;
             }
             count += 1;
             if (done + count > total)
                 return fail<MrsImage>(ResourceErrorKind::Corrupt,
-                                      name + ": token MRS passa do bitmap");
+                                      name + ": MRS token goes past the bitmap");
             const uint8_t color = done > 0 ? img.pixels[done - 1] : 0;
             std::fill(img.pixels.begin() + done,
                       img.pixels.begin() + done + count, color);
-        } else { // cópia vertical (LZ sobre o próprio bitmap)
+        } else { // vertical copy (LZ over the bitmap itself)
             if (pos >= d.size())
                 return fail<MrsImage>(ResourceErrorKind::Truncated,
-                                      name + ": cópia MRS truncada");
+                                      name + ": truncated MRS copy");
             const size_t off = size_t(d[pos++]) | (size_t(flag & 0x0F) << 8);
             const int mid = (flag >> 4) & 7;
             if (mid == 0) {
                 if (pos >= d.size())
                     return fail<MrsImage>(ResourceErrorKind::Truncated,
-                                          name + ": cópia MRS sem extensão");
+                                          name + ": MRS copy without an extension");
                 count = size_t(d[pos++]) + 10;
             } else {
                 count = size_t(mid) + 2;
             }
             if (done + count > total)
                 return fail<MrsImage>(ResourceErrorKind::Corrupt,
-                                      name + ": token MRS passa do bitmap");
+                                      name + ": MRS token goes past the bitmap");
             if (done == 0 || off >= done)
                 return fail<MrsImage>(ResourceErrorKind::Corrupt,
-                                      name + ": cópia MRS com origem fora do bitmap");
+                                      name + ": MRS copy with source outside the bitmap");
             for (size_t i = 0; i < count; ++i)
                 img.pixels[done + i] = img.pixels[done + i - 1 - off];
         }
@@ -163,8 +163,8 @@ ResourceResult<MrsImage> decodeMrs(const std::string& name,
     img.colorsUsed = used.size();
     img.transparentPixels =
         size_t(std::count(img.pixels.begin(), img.pixels.end(), uint8_t(0)));
-    // Footer FX: count no último byte, registros de 128 B retroativos.
-    // count fora de 1..8 é dado de imagem, não footer (docs/mrs_footer.md).
+    // FX footer: count in the last byte, 128 B records going backwards.
+    // a count outside 1..8 is image data, not a footer (docs/mrs_footer.md).
     if (!d.empty()) {
         const size_t count = d.back();
         if (count >= 1 && count <= 8 && d.size() >= 1 + 128 * count &&
@@ -198,13 +198,13 @@ ResourceResult<MidiInfo> decodeMidi(const std::string& name,
                                     const std::vector<uint8_t>& d) {
     if (d.size() > kMaxMemberBytes)
         return fail<MidiInfo>(ResourceErrorKind::Corrupt,
-                              name + ": membro acima do limite de alocação");
+                              name + ": member above the allocation limit");
     if (d.size() < 14)
         return fail<MidiInfo>(ResourceErrorKind::Truncated,
-                              name + ": MIDI menor que o header SMF");
+                              name + ": MIDI smaller than the SMF header");
     if (std::string(d.begin(), d.begin() + 4) != "MThd" || be32(d, 4) != 6)
         return fail<MidiInfo>(ResourceErrorKind::Corrupt,
-                              name + ": header MThd inválido");
+                              name + ": invalid MThd header");
     MidiInfo info;
     info.name = name;
     info.format = be16(d, 8);
@@ -213,23 +213,23 @@ ResourceResult<MidiInfo> decodeMidi(const std::string& name,
     info.memberBytes = d.size();
     if (info.format > 2 || info.tracks == 0 || info.division == 0)
         return fail<MidiInfo>(ResourceErrorKind::Corrupt,
-                              name + ": campos SMF fora do esperado");
+                              name + ": SMF fields out of the expected range");
     size_t pos = 14, seen = 0;
     while (pos < d.size()) {
         if (pos + 8 > d.size())
             return fail<MidiInfo>(ResourceErrorKind::Truncated,
-                                  name + ": chunk MIDI truncado");
+                                  name + ": truncated MIDI chunk");
         const std::string id(d.begin() + pos, d.begin() + pos + 4);
         const size_t chunk = be32(d, pos + 4);
         if (pos + 8 + chunk > d.size())
             return fail<MidiInfo>(ResourceErrorKind::Truncated,
-                                  name + ": chunk MIDI passa do membro");
+                                  name + ": MIDI chunk goes past the member");
         if (id == "MTrk") ++seen;
         pos += 8 + chunk;
     }
     if (seen == 0)
         return fail<MidiInfo>(ResourceErrorKind::Corrupt,
-                              name + ": nenhum chunk MTrk");
+                              name + ": no MTrk chunk");
     info.chunkTracks = uint16_t(seen);
     info.bytes = d;
     return succeed(std::move(info));
@@ -239,14 +239,14 @@ ResourceResult<WavInfo> decodeWav(const std::string& name,
                                   const std::vector<uint8_t>& d) {
     if (d.size() > kMaxMemberBytes)
         return fail<WavInfo>(ResourceErrorKind::Corrupt,
-                             name + ": membro acima do limite de alocação");
+                             name + ": member above the allocation limit");
     if (d.size() < 44)
         return fail<WavInfo>(ResourceErrorKind::Truncated,
-                             name + ": WAV menor que o header RIFF");
+                             name + ": WAV smaller than the RIFF header");
     if (std::string(d.begin(), d.begin() + 4) != "RIFF" ||
         std::string(d.begin() + 8, d.begin() + 12) != "WAVE")
         return fail<WavInfo>(ResourceErrorKind::Corrupt,
-                             name + ": header RIFF/WAVE inválido");
+                             name + ": invalid RIFF/WAVE header");
     WavInfo info;
     info.name = name;
     bool haveFmt = false, haveData = false;
@@ -256,11 +256,11 @@ ResourceResult<WavInfo> decodeWav(const std::string& name,
         const size_t chunk = le32(d, pos + 4);
         if (pos + 8 + chunk > d.size())
             return fail<WavInfo>(ResourceErrorKind::Truncated,
-                                 name + ": chunk WAV passa do membro");
+                                 name + ": WAV chunk goes past the member");
         if (id == "fmt ") {
             if (chunk < 16)
                 return fail<WavInfo>(ResourceErrorKind::Corrupt,
-                                     name + ": chunk fmt curto demais");
+                                     name + ": fmt chunk too short");
             info.audioFormat = le16(d, pos + 8);
             info.channels = le16(d, pos + 10);
             info.sampleRate = le32(d, pos + 12);
@@ -275,11 +275,11 @@ ResourceResult<WavInfo> decodeWav(const std::string& name,
     }
     if (!haveFmt || !haveData)
         return fail<WavInfo>(ResourceErrorKind::Corrupt,
-                             name + ": WAV sem chunk fmt/data");
+                             name + ": WAV without fmt/data chunks");
     if (info.audioFormat != 1 || info.channels == 0 || info.sampleRate == 0 ||
         info.bitsPerSample == 0)
         return fail<WavInfo>(ResourceErrorKind::Unsupported,
-                             name + ": WAV não-PCM ou campos zerados");
+                             name + ": non-PCM WAV or zeroed fields");
     if (info.byteRate > 0)
         info.durationSeconds = double(info.dataBytes) / info.byteRate;
     info.bytes = d;
@@ -290,7 +290,7 @@ ResourceResult<PageInfo> decodePage(const std::string& name,
                                     const std::vector<uint8_t>& d) {
     if (d.size() > kMaxMemberBytes)
         return fail<PageInfo>(ResourceErrorKind::Corrupt,
-                              name + ": membro acima do limite de alocação");
+                              name + ": member above the allocation limit");
     PageInfo info;
     info.name = name;
     info.bytes = d;
@@ -362,16 +362,16 @@ ResourceResult<std::vector<uint8_t>> ResourceService::readMember(
     if (path.empty())
         return fail<std::vector<uint8_t>>(
             ResourceErrorKind::NotFound,
-            resolvedName + ": archive do tipo não configurado");
+            resolvedName + ": archive of an unconfigured type");
     try {
-        // Resolve caixa/extensão contra a TOC real antes de ler.
+        // Resolve case/extension against the real TOC before reading.
         const auto archive = archiveData(path);
         for (const auto& m : archive->members) {
             if (upper(m.name) == resolvedName) {
                 if (m.end - m.begin > kMaxMemberBytes)
                     return fail<std::vector<uint8_t>>(
                         ResourceErrorKind::Corrupt,
-                        m.name + ": membro acima do limite de alocação");
+                        m.name + ": member above the allocation limit");
                 resolvedName = m.name;
                 return succeed(std::vector<uint8_t>(
                     archive->bytes.begin() + m.begin,
@@ -383,7 +383,7 @@ ResourceResult<std::vector<uint8_t>> ResourceService::readMember(
                                           path + ": " + e.what());
     }
     return fail<std::vector<uint8_t>>(ResourceErrorKind::NotFound,
-                                      resolvedName + " não está em " + path);
+                                      resolvedName + " is not in " + path);
 }
 
 template <typename T, typename Decode>

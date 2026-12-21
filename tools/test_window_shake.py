@@ -1,20 +1,21 @@
 #!/usr/bin/env python3
-"""Regressao da sacudida de janela SDL (opcode 0x3b, secao 63).
+"""Regression for the SDL window shake (opcode 0x3b, section 63).
 
-Compila um harness minimo ligando o RenderService real (tick
-0x40f719 modelado: count/dx/dy do script, offsets -d/+d) com a
-cola SDL de src/window_shake.hpp -- o mesmo codigo que o app usa
-a cada frame -- e mede SDL_GetWindowPosition ao longo da
-sacudida:
+Builds a minimal harness linking the real RenderService (modeled
+0x40f719 tick: count/dx/dy from the script, -d/+d offsets) with the
+SDL glue from src/window_shake.hpp -- the same code the app uses
+every frame -- and measures SDL_GetWindowPosition throughout the
+shake:
 
-- dummy (headless): no-op seguro, nenhum move;
-- Xvfb proprio (display virtual, sem tocar no desktop): janela
-  640x400 desloca -d/+d por tick e restaura a posicao exata;
-- Xvfb encostado no canto: clamp na area util, nao sai da tela;
-- Xvfb fullscreen: no-op, posicao intacta.
+- dummy (headless): safe no-op, no moves;
+- own Xvfb (virtual display, desktop untouched): 640x400 window
+  shifts -d/+d per tick and restores the exact position;
+- Xvfb against the corner: clamps to the usable area, never leaves
+  the screen;
+- Xvfb fullscreen: no-op, position intact.
 
-Sem Xvfb, o caso dummy roda e os demais sao pulados com aviso
-(nunca contam como passados). Sem SDL2/g++, sai 77 (pulado).
+Without Xvfb, the dummy case runs and the rest are skipped with a
+warning (they never count as passed). Without SDL2/g++, exits 77 (skipped).
 """
 import os
 import shutil
@@ -41,11 +42,11 @@ int main(int argc, char** argv) {
     const int x = argc > 4 ? atoi(argv[4]) : 200;
     const int y = argc > 5 ? atoi(argv[5]) : 150;
     const bool fullscreen = argc > 6 && atoi(argv[6]) != 0;
-    // Como no app: quem pede fullscreen sabe disso mesmo quando
-    // o SDL/WM nao poe o bit (Xvfb sem WM, flags=0x204 medido).
+    // As in the app: whoever asks for fullscreen knows it even when
+    // SDL/WM does not set the bit (Xvfb without a WM, flags=0x204 measured).
     const bool allowMove = !fullscreen;
     if (SDL_Init(SDL_INIT_VIDEO) != 0) {
-        std::printf("ERRO SDL_Init %s\n", SDL_GetError());
+        std::printf("ERROR SDL_Init %s\n", SDL_GetError());
         return 1;
     }
     std::printf("DRIVER %s\n", SDL_GetCurrentVideoDriver());
@@ -54,7 +55,7 @@ int main(int argc, char** argv) {
         SDL_WINDOW_RESIZABLE |
             (fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0));
     if (!win) {
-        std::printf("ERRO CreateWindow %s\n", SDL_GetError());
+        std::printf("ERROR CreateWindow %s\n", SDL_GetError());
         return 1;
     }
     SDL_PumpEvents();
@@ -70,7 +71,7 @@ int main(int argc, char** argv) {
     rs.apply(req);
     window_shake::State st;
     for (int i = 0; i < 2 * count + 2; ++i) {
-        rs.advanceVirtual(18); // um tick de display (>17 ms)
+        rs.advanceVirtual(18); // one display tick (>17 ms)
         window_shake::applyToWindow(st, win, rs.shakeOffset(),
                                     allowMove);
         SDL_PumpEvents();
@@ -151,24 +152,24 @@ def parse(out):
 
 def main():
     if not shutil.which("g++") or not shutil.which("sdl2-config"):
-        print("[pulado] window_shake — sem g++/SDL2")
+        print("[skipped] window_shake — no g++/SDL2")
         return 77
     results = []
     with tempfile.TemporaryDirectory() as tmp:
         exe = build_harness(tmp)
         if not exe:
-            print("[pulado] window_shake — harness nao compilou")
+            print("[skipped] window_shake — harness did not compile")
             return 77
-        # 1) dummy/headless: no-op seguro.
+        # 1) dummy/headless: safe no-op.
         rc, out = run(exe, [3, 6, -4, 200, 150, 0],
                       {"SDL_VIDEODRIVER": "dummy"})
         base, steps, final, moves = parse(out)
         ok = rc == 0 and moves == 0 and base == final
         results.append(("dummy_noop", ok, out))
         if not shutil.which("xvfb-run"):
-            print("[pulado] casos Xvfb — xvfb-run ausente")
+            print("[skipped] Xvfb cases — xvfb-run missing")
         else:
-            # 2) Xvfb: desloca -d/+d e restaura exato.
+            # 2) Xvfb: shifts -d/+d and restores exactly.
             rc, out = run(exe, [3, 6, -4, 200, 150, 0],
                           {"SDL_VIDEODRIVER": "x11"}, xvfb=True)
             base, steps, final, moves = parse(out)
@@ -180,10 +181,10 @@ def main():
                 esperado.append(base)
             ok = (rc == 0 and base is not None and steps == esperado
                   and final == base and moves >= 7)
-            print(f"medido Xvfb base={base} passos={steps} "
+            print(f"measured Xvfb base={base} steps={steps} "
                   f"final={final} moves={moves}")
-            results.append(("xvfb_desloca_restaura_exato", ok, out))
-            # 3) Xvfb no canto: clamp, nunca sai da area util.
+            results.append(("xvfb_shift_restores_exactly", ok, out))
+            # 3) Xvfb in the corner: clamp, never leaves the usable area.
             rc, out = run(exe, [2, 6, 6, 2, 2, 0],
                           {"SDL_VIDEODRIVER": "x11"}, xvfb=True)
             base, steps, final, moves = parse(out)
@@ -191,7 +192,7 @@ def main():
                   and all(0 <= px <= 1280 - 640 and
                           0 <= py <= 800 - 400 for px, py in steps)
                   and any(px != base[0] for px, py in steps))
-            results.append(("xvfb_clamp_canto", ok, out))
+            results.append(("xvfb_clamp_corner", ok, out))
             # 4) Xvfb fullscreen: no-op.
             rc, out = run(exe, [3, 6, -4, 0, 0, 1],
                           {"SDL_VIDEODRIVER": "x11"}, xvfb=True)
@@ -200,7 +201,7 @@ def main():
             results.append(("xvfb_fullscreen_noop", ok, out))
     falhas = 0
     for nome, ok, out in results:
-        print(("ok " if ok else "FALHA ") + nome)
+        print(("ok " if ok else "FAIL ") + nome)
         if not ok:
             falhas += 1
             print(out)

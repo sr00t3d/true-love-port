@@ -1,6 +1,6 @@
-# Toolchain cross Windows x86_64 com llvm-mingw em pasta do usuario
-# (sem pacote de sistema). Uso:
-#   LLVM_MINGW=/caminho/llvm-mingw-AAAAMMDD-ucrt-ubuntu-22.04-x86_64 \
+# Windows x86_64 cross toolchain with llvm-mingw in a user folder
+# (no system package). Usage:
+#   LLVM_MINGW=/path/to/llvm-mingw-YYYYMMDD-ucrt-ubuntu-22.04-x86_64 \
 #   cmake -S windows -B build-windows \
 #         -DCMAKE_TOOLCHAIN_FILE=windows/toolchain-llvm-mingw.cmake
 set(CMAKE_SYSTEM_NAME Windows)
@@ -10,7 +10,7 @@ if(DEFINED ENV{LLVM_MINGW})
     set(LLVM_MINGW $ENV{LLVM_MINGW})
 endif()
 if(NOT LLVM_MINGW)
-    message(FATAL_ERROR "Defina LLVM_MINGW com a pasta do llvm-mingw")
+    message(FATAL_ERROR "Set LLVM_MINGW to the llvm-mingw folder")
 endif()
 
 set(CMAKE_C_COMPILER   ${LLVM_MINGW}/bin/x86_64-w64-mingw32-clang)

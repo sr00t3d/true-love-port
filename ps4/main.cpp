@@ -1,58 +1,59 @@
-// TrueLove PS4 — VM de script inteira ligada.
+// TrueLove PS4 -- full script VM wired up.
 //
-// REGRA: o PlayStation 4 físico manda,
-// o emulador é só bancada. Nada que só funcione no shadPS4 pode ser
-// o caminho principal; o que for só de bancada fica marcado como
-// teste. Por isso este host usa só APIs do console: sceVideoOut,
-// scePad, sceAudioOut, sceUserService e libkernel — sem SDL.
+// RULE: the physical PlayStation 4 is in charge,
+// the emulator is only a test bench. Nothing that only works in
+// shadPS4 may be the main path; anything bench-only is marked as a
+// test. That is why this host uses only console APIs: sceVideoOut,
+// scePad, sceAudioOut, sceUserService and libkernel -- no SDL.
 //
-// Reaproveita o núcleo do port Linux sem duplicar lógica: ScriptVM,
-// RenderService (640x400, overlay PT-BR, placas, calendário),
-// AudioService (MIDI/WAV, synth FM/OPL, streaming), UiService,
-// ResourceService e SaveService compilam do mesmo src/ do repo.
-// O que é só do PS4 fica aqui: apresentação sceVideoOut direto,
-// entrada por controle como padrão: D-pad/analógico
-// navega entre os itens clicáveis da espera corrente com destaque
-// visível sobre o item focado, X confirma, O volta/cancela,
-// triângulo menu/clique direito, quadrado Enter — sem cursor livre
-// na frente de quem joga de controle. Mouse é suporte opcional do
-// próprio console: o cursor só aparece se a pessoa mexer no
-// touchpad do DualShock 4 ou ativar o modo mouse com R3 (analógico
-// move o cursor, X clica); D-pad volta ao foco. Mouse USB não tem
-// assinatura utilizável no OpenOrbis 0.5.4 (Mouse.h é stub), então
-// não é prometido. Seletor de idioma, arquivos do jogo externos e
-// estado gravável fora do pacote também ficam aqui.
+// It reuses the Linux port core without duplicating logic: ScriptVM,
+// RenderService (640x400, PT-BR overlay, plates, calendar),
+// AudioService (MIDI/WAV, FM/OPL synth, streaming), UiService,
+// ResourceService and SaveService all compile from the same repo
+// src/. What is PS4-only lives here: direct sceVideoOut
+// presentation, controller input by default: D-pad/stick navigates
+// the clickable items of the current wait with a visible highlight
+// over the focused item, X confirms, O goes back/cancels, triangle
+// is menu/right click, square is Enter -- no free cursor in front
+// of someone playing with a controller. The mouse is optional
+// support from the console itself: the cursor only appears if the
+// person touches the DualShock 4 touchpad or enables mouse mode
+// with R3 (stick moves the cursor, X clicks); the D-pad returns to
+// focus. A USB mouse has no usable signature in OpenOrbis 0.5.4
+// (Mouse.h is a stub), so it is not promised. The language selector,
+// external game files and writable state outside the package also
+// live here.
 //
-// Arquivos do jogo (do usuário, nunca no .pkg): DATE, DATG, MRS,
-// MIDI, EFF em
+// Game files (the user's, never in the .pkg): DATE, DATG, MRS,
+// MIDI, EFF in
 //   /data/truelove/  /mnt/usb0/truelove/  /mnt/usb0/
-//   /app0/gamefiles/ (só bancada shadPS4)  /app0/
-// SAVE/END nunca acompanham o jogo nem semeiam o estado: save é do
-// jogador, criado pelo jogo no estado gravável (debug fica no PC
-// do autor). A tradução PT-BR própria acompanha o pacote em
-// /app0/assets/misc/Datebr (igual à
-// distribuição Linux); uma cópia externa em
-// lang/pt-br-propria/Datebr tem prioridade.
-// Estado do jogador (SAVE/END/language.txt) em pasta gravável do
-// console, nesta ordem:
+//   /app0/gamefiles/ (shadPS4 bench only)  /app0/
+// SAVE/END never accompany the game nor seed the state: the save is
+// the player's, created by the game in the writable state (debug
+// stays on the author's PC). The own PT-BR translation ships in the
+// package at /app0/assets/misc/Datebr (same as the
+// Linux distribution); an external copy at
+// lang/pt-br-propria/Datebr takes priority.
+// Player state (SAVE/END/language.txt) in a writable console
+// folder, in this order:
 //   /data/truelove/save/  /mnt/usb0/truelove/save/
-// (/app0 é somente leitura no físico; só entra como último recurso
-// de bancada, declarado no log.)
+// (/app0 is read-only on real hardware; it only enters as a last
+// bench resort, declared in the log.)
 //
-// Áudio: thread própria na porta principal do sceAudioOut, 48 kHz
-// S16 estéreo, granularidade de 256 frames, mixando o stream de BGM
-// do AudioService (22050 mono, reamostrado linear) e o PCM de efeito
-// ativo. Timbre FM/OPL do núcleo, parâmetros próprios, sem
-// fluidsynth, sem soundfont e sem asset de terceiro: é a decisão de
-// som do console, medida contra o FluidR3 GM do Linux e declarada
-// como aproximação, nunca igualdade.
+// Audio: a dedicated thread on the main sceAudioOut port, 48 kHz
+// S16 stereo, 256-frame granularity, mixing the AudioService BGM
+// stream (22050 mono, linearly resampled) and the active effect PCM.
+// Core FM/OPL timbre, own parameters, no fluidsynth, no soundfont
+// and no third-party asset: it is the console sound decision,
+// measured against the Linux FluidR3 GM and declared as an
+// approximation, never equality.
 //
-// Piloto automático é SÓ bancada: só entra se existir
-// autopilot.txt em /app0/gamefiles/ (pasta do shadPS4), nunca a
-// partir de /data ou USB, e nunca por ociosidade — no físico, sem
-// esse arquivo de bancada, o jogo espera a pessoa para sempre. A
-// rota joga só pelo caminho do controle e grava capturas PNG em
-// <estado>/captures/. Qualquer entrada do controle cancela.
+// The autopilot is BENCH ONLY: it only engages if autopilot.txt
+// exists in /app0/gamefiles/ (the shadPS4 folder), never from /data
+// or USB, and never through idleness -- on real hardware, without
+// that bench file, the game waits for the person forever. The route
+// plays only through the controller path and records PNG captures
+// in <state>/captures/. Any controller input cancels it.
 
 #include <algorithm>
 #include <array>
@@ -90,7 +91,7 @@
 
 namespace {
 
-// ---------- utilidades de arquivo ----------
+// ---------- file utilities ----------
 bool fileExists(const std::string& p) {
     struct stat st {};
     return ::stat(p.c_str(), &st) == 0 && S_ISREG(st.st_mode);
@@ -129,15 +130,15 @@ bool writableDir(const std::string& dir) {
     return true;
 }
 
-// Relógio/espera do console (sem SDL): contador de processo e
-// sceKernelUsleep, iguais no físico e na bancada.
+// Console clock/wait (no SDL): process counter and
+// sceKernelUsleep, the same on real hardware and on the bench.
 uint32_t nowMs() {
     const uint64_t freq = sceKernelGetProcessTimeCounterFrequency();
     const uint64_t cnt = sceKernelGetProcessTimeCounter();
     return freq ? uint32_t(cnt * 1000 / freq) : 0;
 }
 
-// ---------- apresentação VideoOut (da prova mínima) ----------
+// ---------- VideoOut presentation (from the minimal proof) ----------
 int g_video = -1;
 int g_vw = 1920, g_vh = 1080;
 uint32_t* g_vbuf[2] = {nullptr, nullptr};
@@ -153,7 +154,7 @@ bool videoInit() {
     g_video = sceVideoOutOpen(ORBIS_VIDEO_USER_MAIN,
                               ORBIS_VIDEO_OUT_BUS_MAIN, 0, nullptr);
     if (g_video < 0) {
-        std::printf("[truelove-ps4] sceVideoOutOpen falhou %d\n", g_video);
+        std::printf("[truelove-ps4] sceVideoOutOpen failed %d\n", g_video);
         return false;
     }
     OrbisVideoOutResolutionStatus st {};
@@ -195,10 +196,10 @@ bool videoInit() {
     return true;
 }
 
-// Frame 640x400 do RenderService já com o overlay do controle
-// desenhado (destaque de foco/cursor de suporte/rodapé), escalado
-// para o display com letterbox. shake = offset da sacudida 0x3b em
-// pixels de jogo (a janela não existe; desloca o frame apresentado).
+// 640x400 RenderService frame with the controller overlay already
+// drawn (focus highlight / support cursor / footer), scaled to the
+// display with letterbox. shake = 0x3b shake offset in game pixels
+// (there is no window; it shifts the presented frame).
 void present(const Surface& frame, std::pair<int, int> shake) {
     if (g_video < 0) return;
     uint32_t* px = g_vbuf[g_vidx];
@@ -225,16 +226,17 @@ void present(const Surface& frame, std::pair<int, int> shake) {
     g_vidx = 1 - g_vidx;
 }
 
-// ---------- controle como padrão, mouse como suporte ----------
-// Item focável em coordenadas de jogo. Vem, nesta ordem: itens
-// habilitados do poll 0xad corrente (expostos pela VM), opções
-// CHOICE_WINDOW 0x71 quando o poll não traz itens, ou regiões 0xae
-// coletadas na última avaliação de uma tela estado 4 (ex.: MUSIC
-// ROOM, onde o clique despacha e o script testa a posição nas
-// regiões seguintes — depois do primeiro clique as regiões reais
-// viram foco). Sem item enumerável (diálogo estado 4), X avança e
-// D-pad abre uma grade de foco 16x16 para alcançar controle
-// sensível à posição sem cursor livre.
+// ---------- controller by default, mouse as support ----------
+// Focusable item in game coordinates. It comes, in this order, from:
+// enabled items of the current 0xad poll (exposed by the VM),
+// CHOICE_WINDOW 0x71 options when the poll carries no items, or 0xae
+// regions collected on the last evaluation of a state-4 screen
+// (e.g. MUSIC ROOM, where the click dispatches and the script tests
+// the position against the following regions -- after the first
+// click the real regions become focus items). With no enumerable
+// item (state-4 dialogue), X advances and the D-pad opens a 16x16
+// focus grid to reach position-sensitive controls without a free
+// cursor.
 struct FocusItem {
     int x1{}, y1{}, x2{}, y2{};
     int cx() const { return (x1 + x2) / 2; }
@@ -276,7 +278,7 @@ void drawTextSurf(Surface& s, int x, int y, const std::string& text, Rgba c) {
         cx += kFontAdvance[ch - 32];
     }
 }
-// Ícones dos botões do controle (14x14): 0=X, 1=O, 2=triângulo, 3=quadrado.
+// Controller button icons (14x14): 0=X, 1=O, 2=triangle, 3=square.
 void drawPadIcon(Surface& s, int x, int y, int kind, Rgba c) {
     if (kind == 0) {
         for (int i = 0; i < 12; ++i) {
@@ -309,7 +311,7 @@ void drawFocusHighlight(Surface& s, const FocusItem& it) {
               Rgba{255, 190, 70, 255}, 42);
     frameThick(s, x, y, w, h, Rgba{18, 16, 10, 255}, 2);
     frameThick(s, x + 2, y + 2, w - 4, h - 4, Rgba{255, 205, 85, 255}, 2);
-    // Cantos reforçados: o destaque continua legível sobre arte clara.
+    // Reinforced corners: the highlight stays readable over bright art.
     const Rgba amber{255, 220, 120, 255};
     const int L = 10;
     for (int i = 0; i < L; ++i) {
@@ -388,8 +390,8 @@ void drawHelp(Surface& s, bool pt) {
         y += 20;
     }
 }
-// PNG determinístico (zlib stored) da superfície já com overlay:
-// a captura de prova mostra exatamente o que a tela mostra.
+// Deterministic PNG (stored zlib) of the surface with overlay
+// already drawn: the proof capture shows exactly what the screen shows.
 uint32_t crc32Png(const uint8_t* data, size_t len) {
     uint32_t crc = 0xffffffffu;
     for (size_t i = 0; i < len; ++i) {
@@ -452,9 +454,9 @@ bool writePngSurface(const Surface& surf, const std::string& path) {
     return ok;
 }
 
-// Estado de entrada do host: controle é o padrão; mouse é suporte.
+// Host input state: controller is the default; mouse is support.
 struct ControllerUi {
-    bool mouseMode{false};       // cursor visível só aqui
+    bool mouseMode{false};       // cursor visible only here
     bool mouseByTouch{false};
     float cursorX{320}, cursorY{200};
     std::vector<FocusItem> items;
@@ -462,10 +464,10 @@ struct ControllerUi {
     std::string sig;
     int lastCx{320}, lastCy{0};
     bool gridMode{false};
-    int gridCol{20}, gridRow{12};  // células 16x16 (40x25)
+    int gridCol{20}, gridRow{12};  // 16x16 cells (40x25)
     bool helpOpen{false};
     bool pt{false};
-    // Regiões 0xae coletadas por tela estado 4 (assinatura membro+pc).
+    // 0xae regions collected per state-4 screen (member+pc signature).
     std::map<std::string, std::vector<FocusItem>> regionsBySig;
     bool collecting{false};
     std::string collectSig;
@@ -481,7 +483,7 @@ struct ControllerUi {
                                 items[size_t(focusIdx)].cy()};
         if (gridMode) return {gridCol * kCellW + kCellW / 2,
                               gridRow * kCellH + kCellH / 2};
-        return {320, 350};  // diálogo/clique livre: X avança
+        return {320, 350};  // dialogue/free click: X advances
     }
     void setItems(std::vector<FocusItem> next, const std::string& nextSig) {
         if (nextSig == sig) { items = std::move(next); return; }
@@ -508,15 +510,15 @@ struct ControllerUi {
                         sig.c_str(), items.size());
         }
     }
-    // Move o foco numa direção (D-pad/analógico). Sem itens, abre a
-    // grade de foco a partir do último ponto. Retorna true se mexeu.
+    // Move focus in a direction (D-pad/stick). With no items, opens
+    // the focus grid from the last point. Returns true if it moved.
     bool move(int dx, int dy) {
         if (items.empty()) {
             if (!gridMode) {
                 gridMode = true;
                 gridCol = std::clamp(lastCx / kCellW, 0, kGameW / kCellW - 1);
                 gridRow = std::clamp(lastCy / kCellH, 0, kGameH / kCellH - 1);
-                std::printf("[truelove-ps4] FOCUS_GRID abre celula=%d,%d\n",
+                std::printf("[truelove-ps4] FOCUS_GRID opens cell=%d,%d\n",
                             gridCol, gridRow);
                 return true;
             }
@@ -543,7 +545,7 @@ struct ControllerUi {
             if (best < 0 || score < bestScore) { best = int(i); bestScore = score; }
         }
         if (best < 0) {
-            // Wrap: lista/grade circular, como menu de console.
+            // Wrap: circular list/grid, like a console menu.
             long wrapScore = 0;
             for (size_t i = 0; i < items.size(); ++i) {
                 if (int(i) == focusIdx) continue;
@@ -582,8 +584,8 @@ struct ControllerUi {
             drawFocusHighlight(s, cell);
             drawFooter(s, pt, cell.y2 > kGameH - 30);
         } else if (waitingAdvance) {
-            // Diálogo/clique livre: sem destaque de item (não há item
-            // enumerável), só o selo discreto de X para avançar.
+            // Dialogue/free click: no item highlight (there is no
+            // enumerable item), just the discreet X badge to advance.
             blendRect(s, kGameW - 34, kGameH - 30, 28, 24,
                       Rgba{10, 10, 16, 255}, 150);
             drawPadIcon(s, kGameW - 27, kGameH - 25, 0,
@@ -593,25 +595,25 @@ struct ControllerUi {
     }
 };
 
-// ---------- áudio: BGM streaming + efeito, sceAudioOut direto ----------
-// Caminho do console físico: porta principal do
-// sceAudioOut, 48 kHz S16 estéreo, granularidade de 256 frames como
-// no sample audio-wav do OpenOrbis, thread própria alimentando a
-// porta. Sem SDL: o SDL do toolchain era camada de emulador/bancada
-// e o físico manda. Timbre FM/OPL do núcleo (parâmetros próprios,
-// sem soundfont nem asset de terceiro): decisão de console medida
-// contra o FluidR3 do Linux, não promessa de igualdade.
+// ---------- audio: BGM streaming + effect, direct sceAudioOut ----------
+// Physical console path: main sceAudioOut port, 48 kHz S16 stereo,
+// 256-frame granularity as in the OpenOrbis audio-wav sample, a
+// dedicated thread feeding the port. No SDL: the toolchain SDL was
+// an emulator/bench layer and real hardware is in charge. Core
+// FM/OPL timbre (own parameters, no soundfont and no third-party
+// asset): a console decision measured against the Linux FluidR3,
+// not a promise of equality.
 struct AudioOut {
     AudioService* audio = nullptr;
     std::atomic<bool> musicOn{false};
     std::atomic<double> gain{0.5};
     std::atomic<uint32_t> callbacks{0};
-    // Efeito ativo (PCM mono kAudioRate) e posição, sob mutex.
+    // Active effect (mono PCM at kAudioRate) and position, under mutex.
     std::mutex effectMutex;
     std::vector<int16_t> effect;
     size_t effectPos = 0;
     bool effectLoop = false;
-    // Reamostragem 22050 -> 48000 com fase fracionária.
+    // 22050 -> 48000 resampling with fractional phase.
     double phase = 0.0;
     int16_t cur = 0, next = 0;
     std::atomic<bool> primed{false};
@@ -639,8 +641,8 @@ struct AudioOut {
     }
     int16_t nextEffectSample() {
         if (effect.empty()) return 0;
-        // Efeito também é 22050: avança um a cada ~2,18 amostras de
-        // saída usando o mesmo relógio fracionário simplificado.
+        // The effect is also 22050: advance one every ~2.18 output
+        // samples using the same simplified fractional clock.
         static thread_local double ephase = 0.0;
         ephase += double(kAudioRate) / 48000.0;
         if (ephase >= 1.0) {
@@ -655,13 +657,13 @@ struct AudioOut {
     }
 };
 
-// Thread de áudio do console: enche 256 frames estéreo e entrega à
-// porta principal. sceAudioOutOutput com NULL espera a conclusão do
-// bloco anterior (padrão do sample audio-wav do OpenOrbis).
+// Console audio thread: fills 256 stereo frames and delivers them
+// to the main port. sceAudioOutOutput with NULL waits for the
+// previous block to finish (OpenOrbis audio-wav sample pattern).
 void audioThread(AudioOut* out, int32_t handle) {
     int16_t buf[256 * 2];
     for (;;) {
-        // Um lock por bloco de 256 frames, não por amostra.
+        // One lock per 256-frame block, not per sample.
         std::lock_guard<std::mutex> lock(out->effectMutex);
         for (int i = 0; i < 256; ++i) {
             const int effect = out->nextEffectSample();
@@ -672,27 +674,27 @@ void audioThread(AudioOut* out, int32_t handle) {
         }
         sceAudioOutOutput(handle, nullptr);
         if (sceAudioOutOutput(handle, buf) < 0) {
-            std::printf("[truelove-ps4] sceAudioOutOutput falhou\n");
+            std::printf("[truelove-ps4] sceAudioOutOutput failed\n");
             return;
         }
         out->callbacks.fetch_add(1);
     }
 }
 
-// ---------- piloto automático de prova ----------
+// ---------- proof autopilot ----------
 struct Step {
     const char* label;
-    int x, y;          // ponto do item a focar (coordenadas de jogo);
-                       // o piloto navega o foco até ele, sem cursor
-    int action;        // 0 nada, 1 X, 2 O, 3 triângulo, 4 quadrado
-    int dwellMs;       // espera mínima antes de agir
-    bool capture;      // gravar PNG antes de agir
+    int x, y;          // point of the item to focus (game coordinates);
+                       // the autopilot navigates focus to it, no cursor
+    int action;        // 0 none, 1 X, 2 O, 3 triangle, 4 square
+    int dwellMs;       // minimum wait before acting
+    bool capture;      // save a PNG before acting
 };
 
-// Rota EN: seletor -> título -> MUSIC ROOM -> título -> START ->
-// nome -> abertura -> agenda -> menu -> SYSTEM -> salvar ->
-// voltar -> título. Coordenadas de jogo (janela Linux 1280x800 / 2),
-// as mesmas provadas em tools/test_app_playable.py.
+// EN route: selector -> title -> MUSIC ROOM -> title -> START ->
+// name -> opening -> schedule -> menu -> SYSTEM -> save ->
+// back -> title. Game coordinates (Linux window 1280x800 / 2),
+// the same ones proven in tools/test_app_playable.py.
 const Step kRouteEn[] = {
     {"selector_en", 320, 158, 1, 2500, true},
     {"title_splash", 320, 350, 1, 2500, true},
@@ -759,8 +761,8 @@ const Step kRouteEn[] = {
     {"route_done", 320, 350, 0, 2000, true},
 };
 
-// Rota PT: seletor português -> título -> START -> nome -> abertura
-// -> agenda (overlay e tradução própria provados na tela).
+// PT route: Portuguese selector -> title -> START -> name -> opening
+// -> schedule (overlay and own translation proven on screen).
 const Step kRoutePt[] = {
     {"selector_pt", 320, 212, 1, 2500, true},
     {"title_splash_pt", 320, 350, 1, 2500, true},
@@ -795,9 +797,9 @@ const Step kRoutePt[] = {
     {"route_pt_done", 128, 96, 0, 2000, true},
 };
 
-// Rota blackjack: CONTINUE slot 0 (load do estado) -> agenda
-// SHOPPING -> loja dos fundos -> blackjack -> stand -> saída.
-// Coordenadas da rota legítima provada em test_app_playable.py v3.
+// Blackjack route: CONTINUE slot 0 (state load) -> schedule
+// SHOPPING -> back-street shop -> blackjack -> stand -> exit.
+// Coordinates from the legitimate route proven in test_app_playable.py v3.
 const Step kRouteBj[] = {
     {"selector_bj", 320, 158, 1, 2500, true},
     {"title_bj", 320, 350, 1, 2500, true},
@@ -842,9 +844,9 @@ const Step kRouteBj[] = {
     {"route_bj_done", 320, 350, 0, 2000, true},
 };
 
-// Rota CG ROOM + ajuda: seletor -> título -> ajuda Options ->
-// CG ROOM (lista de personagens) -> personagem -> escolha de modo
-// -> triângulo volta. Ação 5 = Options (ajuda).
+// CG ROOM + help route: selector -> title -> Options help ->
+// CG ROOM (character list) -> character -> mode choice
+// -> triangle goes back. Action 5 = Options (help).
 const Step kRouteCg[] = {
     {"selector_cg", 320, 158, 1, 2500, true},
     {"title_cg", 320, 350, 1, 2500, true},
@@ -867,9 +869,9 @@ int main(int argc, char* argv[]) {
     (void)argc;
     (void)argv;
     std::setvbuf(stdout, nullptr, _IONBF, 0);
-    std::printf("[truelove-ps4] VM inteira iniciando\n");
+    std::printf("[truelove-ps4] full VM starting\n");
 
-    // ---- arquivos externos do jogo ----
+    // ---- external game files ----
     static const char* kDirs[] = {"/data/truelove/", "/mnt/usb0/truelove/",
                                   "/mnt/usb0/", "/app0/gamefiles/", "/app0/"};
     std::string gameDir;
@@ -883,10 +885,10 @@ int main(int argc, char* argv[]) {
         }
     }
     if (gameDir.empty()) {
-        std::printf("[truelove-ps4] arquivos do jogo nao encontrados "
-                    "(DATE/MRS/MIDI/EFF externos)\n");
-        // Sem jogo: tela de aviso via seletor vazio não existe; fica
-        // em loop apresentando preto com log, sem crash.
+        std::printf("[truelove-ps4] game files not found "
+                    "(external DATE/MRS/MIDI/EFF)\n");
+        // No game: there is no warning screen via an empty selector;
+        // it loops presenting black with a log line, without crashing.
         if (videoInit()) {
             Surface black;
             black.clear(Rgba{16, 18, 30, 255});
@@ -897,40 +899,40 @@ int main(int argc, char* argv[]) {
         }
         for (;;) sceKernelSleep(1);
     }
-    std::printf("[truelove-ps4] arquivos do jogo em %s\n", gameDir.c_str());
+    std::printf("[truelove-ps4] game files in %s\n", gameDir.c_str());
     for (const char* n : {"DATE", "DATG", "MRS", "MIDI", "EFF"})
-        std::printf("[truelove-ps4] externo %s %ld bytes\n", n,
+        std::printf("[truelove-ps4] external %s %ld bytes\n", n,
                     fileSize(gameDir + n));
 
-    // Tradução própria: externa tem prioridade, senão a do pacote.
+    // Own translation: an external copy wins, otherwise the packaged one.
     std::string ptbrPath;
     for (const std::string& c :
          {gameDir + "lang/pt-br-propria/Datebr",
           std::string("/app0/assets/misc/Datebr"),
           gameDir + "lang/pt-br/Datebr"})
         if (fileExists(c)) { ptbrPath = c; break; }
-    std::printf("[truelove-ps4] traducao pt-br: %s (%ld bytes)\n",
-                ptbrPath.empty() ? "ausente" : ptbrPath.c_str(),
+    std::printf("[truelove-ps4] pt-br translation: %s (%ld bytes)\n",
+                ptbrPath.empty() ? "absent" : ptbrPath.c_str(),
                 ptbrPath.empty() ? -1L : fileSize(ptbrPath));
 
-    // ---- estado gravável ----
+    // ---- writable state ----
     std::string stateDir;
     for (const char* d :
          {"/data/truelove/save", "/mnt/usb0/truelove/save", "/app0/save"})
         if (writableDir(d)) { stateDir = d; break; }
     if (stateDir.empty()) {
-        // /app0 é somente leitura no físico: isto é só bancada e o
-        // save pode não persistir. Declarado, nunca silencioso.
+        // /app0 is read-only on real hardware: this is bench only
+        // and the save may not persist. Declared, never silent.
         stateDir = "/app0/save";
-        std::printf("[truelove-ps4] AVISO estado sem pasta gravavel do "
-                    "console; usando /app0/save (bancada)\n");
+        std::printf("[truelove-ps4] WARNING state with no writable console "
+                    "folder; using /app0/save (bench)\n");
         mkdirs(stateDir);
     }
-    std::printf("[truelove-ps4] estado em %s\n", stateDir.c_str());
+    std::printf("[truelove-ps4] state in %s\n", stateDir.c_str());
     const std::string savePath = stateDir + "/SAVE";
     const std::string endPath = stateDir + "/END";
-    // Save é do jogador e nasce aqui: SAVE/END externos nunca
-    // semeiam nem acompanham o jogo.
+    // The save belongs to the player and is born here: external
+    // SAVE/END never seed or accompany the game.
     if (!fileExists(savePath)) {
         FILE* f = std::fopen(savePath.c_str(), "wb");
         if (f) {
@@ -938,7 +940,7 @@ int main(int argc, char* argv[]) {
             std::fwrite(fresh.data(), 1, fresh.size(), f);
             std::fclose(f);
         }
-        std::printf("[truelove-ps4] SAVE novo criado\n");
+        std::printf("[truelove-ps4] new SAVE created\n");
     }
     if (!fileExists(endPath)) {
         FILE* f = std::fopen(endPath.c_str(), "wb");
@@ -947,14 +949,14 @@ int main(int argc, char* argv[]) {
             std::fwrite(zeros.data(), 1, zeros.size(), f);
             std::fclose(f);
         }
-        std::printf("[truelove-ps4] END novo criado\n");
+        std::printf("[truelove-ps4] new END created\n");
     }
-    std::printf("[truelove-ps4] estado SAVE %ld END %ld bytes\n",
+    std::printf("[truelove-ps4] state SAVE %ld END %ld bytes\n",
                 fileSize(savePath), fileSize(endPath));
 
-    // Piloto automático SÓ bancada: arquivo apenas em
-    // /app0/gamefiles/ (shadPS4). Em /data ou USB ele é ignorado,
-    // para o físico nunca jogar sozinho.
+    // Autopilot BENCH ONLY: file only in /app0/gamefiles/
+    // (shadPS4). In /data or on USB it is ignored, so the real
+    // console never plays by itself.
     const bool bench = gameDir == "/app0/gamefiles/";
     std::string autopilot =
         bench ? readTextFile(gameDir + "autopilot.txt") : std::string();
@@ -969,20 +971,20 @@ int main(int argc, char* argv[]) {
     if (autopilot == "bj") { route = kRouteBj; routeLen = sizeof(kRouteBj) / sizeof(Step); }
     if (autopilot == "cg") { route = kRouteCg; routeLen = sizeof(kRouteCg) / sizeof(Step); }
     if (route)
-        std::printf("[truelove-ps4] piloto automatico %s (%zu passos)\n",
+        std::printf("[truelove-ps4] autopilot %s (%zu steps)\n",
                     autopilot.c_str(), routeLen);
     const std::string captureDir = stateDir + "/captures";
     if (route) mkdirs(captureDir);
 
-    // ---- VideoOut + pad (console físico; sem SDL) ----
+    // ---- VideoOut + pad (physical console; no SDL) ----
     if (!videoInit()) {
         for (;;) sceKernelSleep(1);
     }
     int pad = -1;
-    int touchResX = 1920, touchResY = 942;  // DS4; ajustado pelo pad
+    int touchResX = 1920, touchResY = 942;  // DS4; adjusted from the pad
     {
-        // UserService é do console e serve pad e áudio: inicializa
-        // sempre, não só se o pad abrir.
+        // UserService belongs to the console and serves pad and
+        // audio: always initialize it, not only if the pad opens.
         OrbisUserServiceInitializeParams param {};
         param.priority = ORBIS_KERNEL_PRIO_FIFO_LOWEST;
         sceUserServiceInitialize(&param);
@@ -999,11 +1001,11 @@ int main(int argc, char* argv[]) {
             touchResX = info.touchResolutionX;
             touchResY = info.touchResolutionY;
         }
-        std::printf("[truelove-ps4] touchpad resolucao=%dx%d\n",
+        std::printf("[truelove-ps4] touchpad resolution=%dx%d\n",
                     touchResX, touchResY);
     }
 
-    // ---- seletor de idioma ----
+    // ---- language selector ----
     struct LangOpt { std::string code, label, path; };
     std::vector<LangOpt> options;
     options.push_back({"en", "English", gameDir + "DATE"});
@@ -1019,7 +1021,7 @@ int main(int argc, char* argv[]) {
             if (remembered.rfind(options[i].code, 0) == 0)
                 selected = int(i);
     }
-    std::printf("[truelove-ps4] LANGUAGE_SELECTOR opcoes=%zu selected=%s\n",
+    std::printf("[truelove-ps4] LANGUAGE_SELECTOR options=%zu selected=%s\n",
                 options.size(), options[size_t(selected)].code.c_str());
 
     RenderService selectorRender;
@@ -1060,10 +1062,10 @@ int main(int argc, char* argv[]) {
         }
         return st;
     };
-    // Direção do D-pad/analógico com repetição controlada: toque move
-    // um item; segurar repete após 380 ms a cada 130 ms. Analógico
-    // (e WASD no emulador, que é o analógico) move foco por direção,
-    // nunca cursor livre no modo controle.
+    // D-pad/stick direction with controlled repeat: a tap moves one
+    // item; holding repeats after 380 ms, then every 130 ms. The stick
+    // (and WASD in the emulator, which is the stick) moves focus by
+    // direction, never a free cursor in controller mode.
     struct DirRepeat { int dx{0}, dy{0}; uint32_t next{0}; };
     DirRepeat dirRepeat;
     auto directionStep = [&](const PadState& st, uint32_t now,
@@ -1095,7 +1097,7 @@ int main(int argc, char* argv[]) {
         ctl.mouseMode = on;
         if (!on) ctl.mouseByTouch = false;
         std::printf("[truelove-ps4] INPUT_MODE %s why=%s\n",
-                    on ? "mouse_suporte" : "controle", why);
+                    on ? "mouse_support" : "controller", why);
     };
 
     std::optional<int> chosen;
@@ -1107,12 +1109,12 @@ int main(int argc, char* argv[]) {
         if (pressed || st.ax != 0 || st.ay != 0 || st.touch) {
             lastInputTick = now;
             if (route) {
-                std::printf("[truelove-ps4] piloto cancelado por controle\n");
+                std::printf("[truelove-ps4] autopilot cancelled by controller\n");
                 route = nullptr;
             }
         }
-        // Mouse suporte: touchpad (mouse do emulador com
-        // mouse-to-touchpad) mostra o cursor; R3 alterna o modo.
+            // Support mouse: touchpad (emulator mouse via
+        // mouse-to-touchpad) shows the cursor; R3 toggles the mode.
         if (st.touch) {
             ctl.cursorX = st.touchX;
             ctl.cursorY = st.touchY;
@@ -1140,7 +1142,7 @@ int main(int argc, char* argv[]) {
         }
         auto confirmSelector = [&]() {
             if (ctl.mouseMode) {
-                // No modo mouse, X/clique confirma a opção sob o cursor.
+                // In mouse mode, X/click confirms the option under the cursor.
                 for (size_t i = 0; i < options.size(); ++i) {
                     const int y = 138 + int(i) * 54;
                     if (ctl.cursorX >= 170 && ctl.cursorX < 470 &&
@@ -1157,8 +1159,9 @@ int main(int argc, char* argv[]) {
         }
         if (route && stepIdx < routeLen && !chosen) {
             const Step& s = route[stepIdx];
-            // Piloto só por controle: navega a seleção com D-pad até a
-            // opção do passo, captura sem cursor e confirma com X.
+            // Autopilot by controller only: navigates the selection
+            // with the D-pad to the step's option, captures without a
+            // cursor and confirms with X.
             int target = selected;
             for (size_t i = 0; i < options.size(); ++i) {
                 const int y = 138 + int(i) * 54;
@@ -1172,7 +1175,7 @@ int main(int argc, char* argv[]) {
                                 "selected=%d target=%d\n", selected, target);
                 } else if (selected == target) {
                     std::printf("[truelove-ps4] AUTOPILOT %zu %s selector "
-                                "mode=controle selected=%d\n",
+                                "mode=controller selected=%d\n",
                                 stepIdx, s.label, selected);
                     if (s.capture) {
                         std::vector<std::string> labels;
@@ -1214,12 +1217,12 @@ int main(int argc, char* argv[]) {
         }
     }
 
-    // ---- VM + serviços do núcleo Linux ----
+    // ---- VM + Linux core services ----
     DatScript mainScript;
     try {
         mainScript = readDatScript(lang.path, "MAIN.DAT");
     } catch (const std::exception& e) {
-        std::printf("[truelove-ps4] erro lendo script: %s\n", e.what());
+        std::printf("[truelove-ps4] error reading script: %s\n", e.what());
         for (;;) sceKernelSleep(1);
     }
     ScriptVM vm(mainScript);
@@ -1259,8 +1262,8 @@ int main(int argc, char* argv[]) {
 
     AudioOut audioOut;
     audioOut.audio = &audio;
-    // Porta principal do console: mesmo caminho no físico e na
-    // bancada. Usuário inicial do UserService, como no pad.
+    // Main console port: same path on real hardware and on the
+    // bench. Initial UserService user, as with the pad.
     int32_t audioHandle = -1;
     if (sceAudioOutInit() == 0) {
         int32_t audioUser = 0;
@@ -1272,9 +1275,9 @@ int main(int argc, char* argv[]) {
     const bool audioOk = audioHandle > 0;
     std::thread audioWorker;
     if (audioOk) audioWorker = std::thread(audioThread, &audioOut, audioHandle);
-    std::printf("[truelove-ps4] audio %s sceAudioOut 48000 Hz 2 canais "
+    std::printf("[truelove-ps4] audio %s sceAudioOut 48000 Hz 2 channels "
                 "handle=%d backend=%s\n",
-                audioOk ? "aberto" : "falhou", audioHandle,
+                audioOk ? "open" : "failed", audioHandle,
                 audio.backendName().c_str());
 
     UiService ui(vm);
@@ -1285,10 +1288,10 @@ int main(int argc, char* argv[]) {
         std::printf("[truelove-ps4] %s\n", l.c_str());
     });
     ui.setStepObserver([&](const VmStep& step, const ScriptVM& vmRef) {
-        // Coleta de regiões 0xae de tela estado 4 (MUSIC ROOM etc.):
-        // depois de um clique, o script avalia as regiões com a
-        // posição; os retângulos habilitados viram itens de foco na
-        // próxima espera da mesma tela. Só leitura do trace.
+        // Collection of 0xae regions from a state-4 screen (MUSIC
+        // ROOM etc.): after a click, the script evaluates the regions
+        // against the position; the enabled rectangles become focus
+        // items on the next wait of the same screen. Trace read only.
         if (ctl.collecting && step.opcode == 0xae &&
             step.uiTrace.find("mouse_region") != std::string::npos) {
             int x1 = 0, y1 = 0, x2 = 0, y2 = 0, ev = 0;
@@ -1348,21 +1351,21 @@ int main(int argc, char* argv[]) {
                     audioOut.effectPos = 0;
                     audioOut.effectLoop = loop;
                 }
-                std::printf("[truelove-ps4] EFEITO amostras=%zu loop=%d\n",
+                std::printf("[truelove-ps4] EFFECT samples=%zu loop=%d\n",
                             audioOut.effect.size(), loop ? 1 : 0);
             }
         }
     });
 
-    // ---- loop do jogo ----
+    // ---- game loop ----
     uint32_t frame = 0;
     stepSince = nowMs();
     std::string waitSig;
     auto refreshFocus = [&]() {
-        // Itens da espera corrente, em ordem de preferência. A
-        // assinatura inclui retângulos: mesma tela com itens
-        // diferentes (agenda redesenhada) refaz o foco; mesma espera
-        // mantém o foco onde a pessoa deixou (nome, listas).
+        // Items of the current wait, in order of preference. The
+        // signature includes rectangles: the same screen with
+        // different items (redrawn schedule) rebuilds focus; the same
+        // wait keeps focus where the person left it (name, lists).
         std::vector<FocusItem> items;
         std::string sig;
         if (ui.pollWaiting()) {
@@ -1416,14 +1419,14 @@ int main(int argc, char* argv[]) {
         prevButtons = st.buttons;
         if ((pressed || st.ax != 0 || st.ay != 0 || st.touch) && route &&
             !autopilotDone) {
-            std::printf("[truelove-ps4] piloto cancelado por controle\n");
+            std::printf("[truelove-ps4] autopilot cancelled by controller\n");
             route = nullptr;
         }
         refreshFocus();
 
         auto sendEventAt = [&](UiEventType type, int gx, int gy) {
-            // Continuação de página do diálogo consome o clique,
-            // igual ao app Linux.
+            // A dialogue page continuation consumes the click,
+            // same as the Linux app.
             if (renderer.hasPendingWinctxPage() &&
                 ui.state() == UiState::WaitingInput &&
                 (type == UiEventType::MouseDownLeft ||
@@ -1447,24 +1450,24 @@ int main(int argc, char* argv[]) {
             ui.handleEvent(e);
         };
         auto pressButton = [&](int action) {
-            // Botão só age numa espera real (poll ou clique estado 4).
-            // Durante transição/animação o clique enfileiraria no
-            // UiService e agiria na tela seguinte, fora do foco.
+            // A button only acts during a real wait (poll or state-4
+            // click). During a transition/animation the click would
+            // queue in UiService and act on the next screen, off focus.
             if (!ui.pollWaiting() && !ui.waitingClickTarget() &&
                 vm.clickInteractionMode() != 4 &&
                 !renderer.hasPendingWinctxPage()) {
-                std::printf("[truelove-ps4] BOTAO_IGNORADO action=%d "
-                            "sem_espera sig=%s\n", action, waitSig.c_str());
+                std::printf("[truelove-ps4] BUTTON_IGNORED action=%d "
+                            "no_wait sig=%s\n", action, waitSig.c_str());
                 return;
             }
-            // 1 X, 2 O, 3 triângulo, 4 quadrado — sempre no ponto do
-            // foco (controle) ou do cursor (mouse suporte).
+            // 1 X, 2 O, 3 triangle, 4 square -- always at the focus
+            // point (controller) or the cursor (support mouse).
             const auto pt = ctl.actionPoint();
             if (action == 1) sendEventAt(UiEventType::MouseDownLeft, pt.first, pt.second);
             if (action == 2) sendEventAt(UiEventType::KeyEscape, pt.first, pt.second);
             if (action == 3) sendEventAt(UiEventType::MouseDownRight, pt.first, pt.second);
             if (action == 4) {
-                // Enter usa o hover da posição: aponta o foco antes.
+                // Enter uses the hover position: point focus first.
                 UiEvent mv;
                 mv.type = UiEventType::MouseMove;
                 mv.windowX = pt.first * 2;
@@ -1475,8 +1478,9 @@ int main(int argc, char* argv[]) {
             }
         };
 
-        // Mouse suporte: touchpad mostra o cursor; R3 alterna; D-pad
-        // volta ao controle. Quem joga de controle nunca vê cursor.
+        // Support mouse: touchpad shows the cursor; R3 toggles;
+        // D-pad returns to the controller. Controller players never
+        // see a cursor.
         if (st.touch) {
             ctl.cursorX = st.touchX;
             ctl.cursorY = st.touchY;
@@ -1502,7 +1506,7 @@ int main(int argc, char* argv[]) {
             dirRepeat = DirRepeat{};
         }
         if (ctl.mouseMode) {
-            // Posição do cursor de suporte para highlight do engine.
+            // Support cursor position for the engine highlight.
             static float lastSentX = -1, lastSentY = -1;
             if (ctl.cursorX != lastSentX || ctl.cursorY != lastSentY) {
                 lastSentX = ctl.cursorX;
@@ -1526,13 +1530,13 @@ int main(int argc, char* argv[]) {
             }
         }
 
-        // Piloto de prova SÓ por controle: navega o foco item a item
-        // (um movimento de D-pad a cada 160 ms, logado), captura com
-        // o destaque visível e aperta o botão. Nunca posiciona
-        // cursor nem clica em coordenada livre: o ponto do passo só
-        // diz QUAL item focar. Sem item enumerável e com alvo fora
-        // da zona de diálogo, navega a grade de foco; diálogo avança
-        // com X, como a pessoa faria.
+        // Proof autopilot by CONTROLLER ONLY: navigates focus item by
+        // item (one D-pad move every 160 ms, logged), captures with
+        // the highlight visible and presses the button. It never
+        // positions a cursor or clicks a free coordinate: the step
+        // point only says WHICH item to focus. With no enumerable item
+        // and a target outside the dialogue zone, it navigates the
+        // focus grid; dialogue advances with X, as a person would.
         if (route && !autopilotDone && stepIdx < routeLen) {
             const Step& s = route[stepIdx];
             const bool ready = renderer.pendingOp() < 0 &&
@@ -1542,10 +1546,11 @@ int main(int argc, char* argv[]) {
                 bool navigated = true;
                 bool advanceOnly = false;
                 if (!ctl.items.empty() && s.action != 0 && s.action != 5) {
-                    // Alvo dentro de um item (ou a até 30 px do centro)
-                    // foca esse item. Alvo fora é passo de avanço
-                    // (splash/diálogo): nunca foca o vizinho — foi
-                    // assim que o piloto quase saiu pelo QUIT.
+                    // A target inside an item (or within 30 px of its
+                    // centre) focuses that item. A target outside is an
+                    // advance step (splash/dialogue): never focus the
+                    // neighbour -- that is how the autopilot almost
+                    // exited through QUIT.
                     int target = -1;
                     long bestDist = 0;
                     for (size_t i = 0; i < ctl.items.size(); ++i) {
@@ -1577,13 +1582,13 @@ int main(int argc, char* argv[]) {
                                         s.label, ctl.focusIdx, target,
                                         ctl.items.size());
                             if (ctl.focusIdx == before) {
-                                // Geometria sem caminho direcional:
-                                // foca direto e declara no log.
+                                // Geometry with no directional path:
+                                // focus directly and declare it in the log.
                                 ctl.focusIdx = target;
                                 ctl.lastCx = dst.cx();
                                 ctl.lastCy = dst.cy();
                                 std::printf("[truelove-ps4] AUTOPILOT_FOCUS "
-                                            "%s salto_direto=%d\n",
+                                            "%s direct_jump=%d\n",
                                             s.label, target);
                             }
                         }
@@ -1603,7 +1608,7 @@ int main(int argc, char* argv[]) {
                             else
                                 ctl.move(0, wantRow > ctl.gridRow ? 1 : -1);
                             std::printf("[truelove-ps4] AUTOPILOT_GRID %s "
-                                        "celula=%d,%d alvo=%d,%d\n",
+                                        "cell=%d,%d target=%d,%d\n",
                                         s.label, ctl.gridCol, ctl.gridRow,
                                         wantCol, wantRow);
                         }
@@ -1617,8 +1622,8 @@ int main(int argc, char* argv[]) {
                     }
                     const auto pt = ctl.actionPoint();
                     std::printf("[truelove-ps4] AUTOPILOT %zu %s member=%s "
-                                "pc=0x%zx state=%s mode=controle focus=%d/%zu "
-                                "grid=%d ponto=%d,%d audio_cb=%u\n",
+                                "pc=0x%zx state=%s mode=controller focus=%d/%zu "
+                                "grid=%d point=%d,%d audio_cb=%u\n",
                                 stepIdx, s.label,
                                 vm.currentMemberName().c_str(), vm.pc(),
                                 uiStateName(ui.state()), ctl.focusIdx,
@@ -1637,10 +1642,10 @@ int main(int argc, char* argv[]) {
                                     (unsigned long long)renderer.frameHash());
                     }
                     if (s.action == 5) {
-                        // já alternado antes da captura
+                        // already toggled before the capture
                     } else if (s.action != 0 && advanceOnly) {
-                        // Avanço sem item: X no ponto de diálogo, como
-                        // a pessoa apertando X fora de um menu.
+                        // Advance with no item: X at the dialogue point,
+                        // like a person pressing X outside a menu.
                         if (s.action == 1)
                             sendEventAt(UiEventType::MouseDownLeft, 320, 350);
                         else if (s.action == 3)
@@ -1655,7 +1660,7 @@ int main(int argc, char* argv[]) {
                     if (stepIdx >= routeLen) {
                         autopilotDone = true;
                         std::printf("[truelove-ps4] AUTOPILOT_DONE member=%s "
-                                    "pc=0x%zx estado SAVE %ld END %ld\n",
+                                    "pc=0x%zx state SAVE %ld END %ld\n",
                                     vm.currentMemberName().c_str(), vm.pc(),
                                     fileSize(savePath), fileSize(endPath));
                     }
@@ -1670,12 +1675,12 @@ int main(int argc, char* argv[]) {
             std::printf("[truelove-ps4] %s\n", line.c_str());
         vm.setPcmBusy(audio.pcmBusy());
         if (ctl.collecting && ui.state() == UiState::WaitingInput) {
-            // Regiões avaliadas após o clique: se a tela voltou à
-            // mesma espera, elas viram foco; senão ficam guardadas
-            // para quando a tela voltar.
+            // Regions evaluated after the click: if the screen returned
+            // to the same wait, they become focus items; otherwise they
+            // are kept for when the screen comes back.
             if (!ctl.pendingRegions.empty()) {
-                // Descarta retângulo que contém vários outros (fundo
-                // da tela), mantém os controles de verdade.
+                // Discard a rectangle containing several others (screen
+                // background), keep the real controls.
                 std::vector<FocusItem> kept;
                 for (const auto& it : ctl.pendingRegions) {
                     int inside = 0;
@@ -1687,7 +1692,7 @@ int main(int argc, char* argv[]) {
                     if (inside < 2) kept.push_back(it);
                 }
                 ctl.regionsBySig[ctl.collectSig] = kept;
-                std::printf("[truelove-ps4] FOCUS_REGIONS sig=%s itens=%zu\n",
+                std::printf("[truelove-ps4] FOCUS_REGIONS sig=%s items=%zu\n",
                             ctl.collectSig.c_str(), kept.size());
                 for (const auto& it : kept)
                     std::printf("[truelove-ps4] FOCUS_REGION rect=%d,%d-%d,%d\n",
@@ -1706,14 +1711,14 @@ int main(int argc, char* argv[]) {
                         "state=%s mode=%s focus=%d/%zu audio_cb=%u bgm=%s\n",
                         frame, vm.currentMemberName().c_str(), vm.pc(),
                         uiStateName(ui.state()),
-                        ctl.mouseMode ? "mouse_suporte" : "controle",
+                        ctl.mouseMode ? "mouse_support" : "controller",
                         ctl.focusIdx, ctl.items.size(),
                         audioOut.callbacks.load(),
                         audio.musicName().c_str());
         if (r.kind == VmStepKind::Halted || r.kind == VmStepKind::Error) {
-            std::printf("[truelove-ps4] VM parou: %s\n", r.detail.c_str());
+            std::printf("[truelove-ps4] VM stopped: %s\n", r.detail.c_str());
             if (route && !autopilotDone)
-                std::printf("[truelove-ps4] AUTOPILOT_DONE vm_parou=1\n");
+                std::printf("[truelove-ps4] AUTOPILOT_DONE vm_stopped=1\n");
             return r.kind == VmStepKind::Error ? 1 : 0;
         }
         sceKernelUsleep(16000);

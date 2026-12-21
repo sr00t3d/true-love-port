@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Extrai estaticamente o icone RT_GROUP_ICON/RT_ICON de um PE
-(sem executar o binario) e grava PNG. Uso: extract_icon.py EXE OUT.png [size]"""
+"""Statically extract the RT_GROUP_ICON/RT_ICON icon from a PE
+(without running the binary) and write a PNG.
+Usage: extract_icon.py EXE OUT.png [size]"""
 import struct, sys
 from PIL import Image
 import io
@@ -25,7 +26,7 @@ def rva2off(rva):
     for va, vs, rp in secs:
         if va <= rva < va+vs:
             return rp+(rva-va)
-    raise ValueError(f"RVA {rva:#x} fora das secoes")
+    raise ValueError(f"RVA {rva:#x} outside the sections")
 base = rva2off(rsrc_rva)
 def entries(off):
     _, _, _, _, named, ids = struct.unpack_from("<IIHHHH", data, off)
@@ -35,7 +36,7 @@ def entries(off):
         res.append((name & 0x7fffffff, val))
     return res
 def leaf(val):
-    # val com bit alto = subdiretorio; senao data entry
+    # val with the high bit set = subdirectory; otherwise a data entry
     if val & 0x80000000:
         return entries(base+(val & 0x7fffffff))
     o = base+val
@@ -54,20 +55,20 @@ for typ, val in entries(base):
     elif typ == 14:   # RT_GROUP_ICON
         for name, v2 in leaf(val):
             groups.append(first_leaf(v2))
-print(f"RT_ICON={sorted(icons)} grupos={len(groups)}")
+print(f"RT_ICON={sorted(icons)} groups={len(groups)}")
 if not groups or not icons:
-    sys.exit("sem icone nos recursos do PE")
+    sys.exit("no icon in the PE resources")
 grp = groups[0]
 reserved, typ, count = struct.unpack_from("<HHH", grp, 0)
-print(f"grupo: type={typ} count={count}")
-# Reconstroi o .ico: cabecalho + entradas com offset, depois imagens
+print(f"group: type={typ} count={count}")
+# Rebuild the .ico: header + entries with offsets, then the images
 hdr = struct.pack("<HHH", 0, 1, count)
 ents, blobs, off = b"", b"", 6+16*count
 for i in range(count):
     e = grp[6+i*14:6+(i+1)*14]
     w, h, cc, res, planes, bits, sz, nid = struct.unpack("<BBBBHHIH", e)
     blob = icons[nid]
-    print(f" entrada {i}: {w or 256}x{h or 256} planes={planes} bits={bits} bytes={len(blob)} id={nid}")
+    print(f" entry {i}: {w or 256}x{h or 256} planes={planes} bits={bits} bytes={len(blob)} id={nid}")
     ents += struct.pack("<BBBBHHII", w, h, cc, res, planes, bits, len(blob), off)
     blobs += blob; off += len(blob)
 ico = hdr+ents+blobs

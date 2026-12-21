@@ -1,28 +1,28 @@
 #!/usr/bin/env python3
-"""Regressao dos efeitos de transicao animados (secao 64).
+"""Regression for the animated transition effects (section 64).
 
-Steppers 0x36 (sub 1, 0x14-0x1c, 0x1e/0x1f) copiam uma fase por
-tick de display (gate >17 ms do OnIdle 0x401a30, delay s3*17 ms
-entre fases), com pixels intermediarios; o estado final e
-byte-identico ao da uniao imediata anterior. Host scripted
-finaliza no passo/pedido seguinte (deterministico).
+0x36 steppers (sub 1, 0x14-0x1c, 0x1e/0x1f) copy one phase per
+display tick (>17 ms gate from OnIdle 0x401a30, s3*17 ms delay
+between phases), with intermediate pixels; the final state is
+byte-identical to the previous immediate union. A scripted host
+finishes on the next step/request (deterministic).
 
-Casos:
-  a) sintetico 0x16/0x17 (parametros do corpus p=5 q=1 r=0):
-     fracao de pixels copiados parcial e crescente por fase,
-     hash final animado == hash final instantaneo (flush);
-  b) sintetico sub 1 interlace mod 8 (9 ticks) idem;
-  c) delay s3=1: fase a cada 2 ticks, conclui no 9o tick, pixels
-     so mudam nos ticks de fase;
-  d) flush scripted sem tick + subop 0x20 (ret puro: nao copia);
-  e) fluxo real slot 2 (com arquivos do jogo): captura de fases
-     da primeira ocorrencia de 0x16 e 0x17 via
-     --fx-phase-capture, fracao igual-ao-final parcial/crescente
-     nas capturas, e hash final do fluxo igual ao da corrida
-     normal sem captura de fases.
+Cases:
+  a) synthetic 0x16/0x17 (corpus parameters p=5 q=1 r=0):
+     copied-pixel fraction partial and growing per phase,
+     animated final hash == instant final hash (flush);
+  b) synthetic sub 1 interlace mod 8 (9 ticks), same;
+  c) delay s3=1: one phase every 2 ticks, completes on the 9th tick,
+     pixels only change on phase ticks;
+  d) scripted flush with no tick + subop 0x20 (pure ret: copies nothing);
+  e) real slot 2 flow (with game files): phase captures of the
+     first 0x16 and 0x17 occurrences via --fx-phase-capture,
+     equal-to-final fraction partial/growing across the captures,
+     and the flow final hash equal to the normal run without
+     phase capture.
 
-Sem g++ sai 77 (pulado); sem arquivos do jogo o caso (e) pula com
-aviso, nunca conta como passado.
+Without g++ exits 77 (skipped); without game files case (e) skips with
+a warning and never counts as passed.
 """
 import os
 import shutil
@@ -78,7 +78,7 @@ int main() {
                     (unsigned long long)rs.frameHash(),
                     (unsigned long long)ref.frameHash());
     }
-    // Delay s3=1 no 0x17: 5 fases, conclui no 9o tick.
+    // Delay s3=1 on 0x17: 5 phases, completes on the 9th tick.
     {
         RenderService rs; setup(rs);
         rs.apply(fxReq(0x17, 1));
@@ -102,10 +102,10 @@ int main() {
         const uint64_t before = rs20.frameHash();
         rs20.apply(fxReq(0x20));
         rs20.advanceVirtual(18 * 20);
-        std::printf("SUB20 hash_igual %d\n",
+        std::printf("SUB20 hash_equal %d\n",
                     rs20.frameHash() == before ? 1 : 0);
         rs20.finishPendingFx();
-        std::printf("SUB20 flush pending %d hash_igual %d\n",
+        std::printf("SUB20 flush pending %d hash_equal %d\n",
                     rs20.pendingOp(),
                     rs20.frameHash() == before ? 1 : 0);
     }
@@ -181,13 +181,13 @@ def run_slot2(extra_args, td):
 
 def main():
     if not shutil.which("g++"):
-        print("[pulado] fx_anim — sem g++")
+        print("[skipped] fx_anim — no g++")
         return 77
     results = []
     with tempfile.TemporaryDirectory() as tmp:
         exe = build_harness(tmp)
         if not exe:
-            print("[pulado] fx_anim — harness nao compilou")
+            print("[skipped] fx_anim — harness did not compile")
             return 77
         p = subprocess.run([exe], capture_output=True, text=True,
                            timeout=60)
@@ -206,35 +206,35 @@ def main():
                 hashes[int(parts[1])] = (parts[3], parts[5])
             elif len(parts) >= 6 and parts[0] == "DELAY":
                 delay.append(float(parts[4]))
-        for sub, nome in ((0x16, "sintetico_16_fases"),
-                          (0x17, "sintetico_17_fases"),
-                          (1, "sintetico_sub1_interlace")):
+        for sub, nome in ((0x16, "synthetic_16_phases"),
+                          (0x17, "synthetic_17_phases"),
+                          (1, "synthetic_sub1_interlace")):
             f = fracs.get(sub, [])
             partial = [x for x in f if 0.0 < x < 1.0]
             ok = (p.returncode == 0 and len(partial) >= 3 and
                   all(b > a for a, b in zip(partial, partial[1:])) and
                   hashes.get(sub, (None, None))[0] ==
                   hashes.get(sub, (None, None))[1])
-            print(f"medido sub={sub} fracoes={f} "
+            print(f"measured sub={sub} fractions={f} "
                   f"hash={hashes.get(sub)}")
             results.append((nome, ok, out))
         ok = (len(delay) == 9 and delay[0] > 0 and
               delay[1] == delay[0] and delay[2] > delay[1] and
               delay[3] == delay[2])
-        print(f"medido delay_s3_1 fracoes={delay}")
+        print(f"measured delay_s3_1 fractions={delay}")
         results.append(("delay_s3_ticks", ok, out))
         ok = ("FLUSH pending -1 rect_a 0" in out and
-              "SUB20 hash_igual 1" in out and
-              "SUB20 flush pending -1 hash_igual 1" in out)
+              "SUB20 hash_equal 1" in out and
+              "SUB20 flush pending -1 hash_equal 1" in out)
         results.append(("flush_scripted_20", ok, out))
 
-        # e) fluxo real slot 2 com captura de fases.
+        # e) real slot 2 flow with phase capture.
         game = [os.path.join(LAB, n) for n in
                 ("DATE", "MRS", "SAVE", "END")]
         inspect = os.path.join(ROOT, "build", "truelove_dat_inspect")
         if not all(os.path.exists(g) for g in game) or \
                 not os.path.exists(inspect):
-            print("[pulado] real_slot2 — sem arquivos do jogo/binario")
+            print("[skipped] real_slot2 — no game files/binary")
         else:
             rc1, out1 = run_slot2([], tmp)
             prefix = os.path.join(tmp, "fx")
@@ -250,28 +250,28 @@ def main():
                 out1.count("group_fx sub=22") >= 1 and \
                 out1.count("group_fx sub=23") >= 1
             for sub in (22, 23):
-                tags = ["pre", "fase1", "fase2", "fase3", "fase4",
+                tags = ["pre", "phase1", "phase2", "phase3", "phase4",
                         "final"]
                 paths = [f"{prefix}_sub{sub}_{t}.png" for t in tags]
                 if not all(os.path.exists(x) for x in paths):
                     ok = False
-                    print(f"medido sub={sub} capturas ausentes")
+                    print(f"measured sub={sub} captures missing")
                     continue
                 w, pre = png_pixels(paths[0])
                 _, fin = png_pixels(paths[-1])
                 fr = [frac_eq_final(pre, png_pixels(x)[1], fin, w,
                                     (8, 8, 512, 288)) for x in paths]
-                print(f"medido real sub={sub} eq_final="
+                print(f"measured real sub={sub} eq_final="
                       f"{[round(x, 4) for x in fr]}")
                 ok = ok and fr[-1] == 1.0 and \
                     all(b > a for a, b in zip(fr, fr[1:])) and \
                     0.0 < fr[1] < 1.0
-            print(f"medido real hash normal={summary_hash(out1)} "
+            print(f"measured real hash normal={summary_hash(out1)} "
                   f"fx_capture={summary_hash(out2)}")
-            results.append(("real_slot2_fases_final", ok, out2))
+            results.append(("real_slot2_final_phases", ok, out2))
     falhas = 0
     for nome, ok, out in results:
-        print(("ok " if ok else "FALHA ") + nome)
+        print(("ok " if ok else "FAIL ") + nome)
         if not ok:
             falhas += 1
             print("\n".join(out.splitlines()[-20:]))
