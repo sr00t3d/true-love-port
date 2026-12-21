@@ -294,38 +294,31 @@ Maintenance notes, compatibility matrix and support policy:
 
 ## Method and AI assistance
 
-This port was directed by Percio Castelo: project direction,
-technical decisions, playtesting and final approval were his. AI
-systems assisted with decompilation analysis, implementation,
-testing and translation under that direction; claims were checked
-against the executable, script corpus, automated tests, captures
-and hashes before being accepted.
+Percio Castelo directed the project, made the technical decisions,
+playtested the builds and gave final approval. Claims from AI
+analysis were checked against the executable, the script corpus,
+automated tests, captures and hashes before they were accepted.
 
-AI assistance declared by the author:
+Only three AI setups worked on the code or the analysis:
 
-- Gemini Hydrogen
-- OpenCode with GLM 5.3 Flash
-- OpenCode with Hy4
-- Muse
-- Google Colab (DeepSeek)
-- Google Colab (GLM 5.3)
+- OpenCode with GLM
+- Qwen in Google Colab
+- Muse, used for implementation, the platform ports and
+  verification
 
-The author also declares that the initial decompilation was done
-entirely through OpenCode with GLM 5.3 Fast Flash. The lab records
-confirm OpenCode sessions, a GLM session model, REA/Ghidra static
-analysis, Wine/Xvfb dynamic validation, Python analysis scripts,
-and Colab-hosted Qwen3-Coder work; the current OpenCode
-configuration also lists `opencode/glm-5.3-flash-free`. The records
-do not independently confirm every model name above, or that the
-initial decompilation was entirely the declared model, so those
-specifics are author-declared rather than independently verified.
+Almost all of that work was free. The exception was Qwen, which ran
+on a Colab A100 with 80 GB using credits already available from a
+Gemini subscription. There was no new spending for the project.
 
-The reverse-engineering tools came from the author's REA package
-and workflow, as declared by him; the lab records use REA for that
-consolidated reverse-engineering work and specifically show
-Ghidra, Wine/Xvfb and the project's Python analysis tools. No game
-data is included here: use your own legitimate copy, and this
-unofficial project is not affiliated with the rights holders.
+There is no honest percentage for the project as a whole. In the
+recorded final outputs from the initial reverse-engineering
+delegations, GLM accounted for about 70% and Qwen for about 30%.
+That split covers only those delegations.
+
+The reverse-engineering workflow used REA, including Ghidra static
+analysis, Wine/Xvfb dynamic validation and Python analysis tools.
+No game data is included here: use your own legitimate copy, and
+this unofficial project is not affiliated with the rights holders.
 
 ## Legal
 
