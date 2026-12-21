@@ -14,6 +14,8 @@ platforms, **Linux**, **Windows**, **PlayStation 3** and
 
 *Resumo em português no fim deste README.*
 
+Project page: [English](https://perciocastelo.com.br/projetos/en/truelove-port.html) · [Português](https://perciocastelo.com.br/projetos/br/truelove-port.html)
+
 ## Gameplay video
 
 https://github.com/user-attachments/assets/264acddc-463e-4d00-becf-257e7bd012f0
@@ -343,6 +345,8 @@ LGPL-2.1-or-later, optional system soundfont not included), see
 ---
 
 ## Resumo em português
+
+Página do projeto: [perciocastelo.com.br/projetos/br/truelove-port.html](https://perciocastelo.com.br/projetos/br/truelove-port.html)
 
 Port nativo do visual novel *True Love* (1995) para **Linux,
 Windows, PS3 e PS4** (versão 0.1.37, mesmo núcleo), feito por
