@@ -6,9 +6,7 @@ and reimplementing its engine in C++17. No emulator, no Wine: the
 original script bytecode runs on a reimplemented virtual machine, with
 native rendering, input and audio. The same core runs on four
 platforms, **Linux**, **Windows**, **PlayStation 3** and
-**PlayStation 4**, at version **0.1.37**. (The repository keeps its
-original `truelove-linux-port` name from when Linux was the only
-target.)
+**PlayStation 4**, at version **0.1.37**.
 
 > **No game data is included.** This repository contains only the port
 > source code. You must supply the original game files from your own

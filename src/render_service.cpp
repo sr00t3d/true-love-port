@@ -820,7 +820,7 @@ void RenderService::drawLanguageSelector(
     // introducao separada, sem atrasar a abertura).
     centered("Linux port by Percio Castelo", 326,
              {140, 148, 168, 255});
-    centered("github.com/sr00t3d/truelove-linux-port", 346,
+    centered("github.com/sr00t3d/true-love-port", 346,
              {140, 148, 168, 255});
 }
 
