@@ -1,0 +1,17 @@
+{
+  "$schema": "https://recomp.fyi/schema/v1.json",
+  "game": "True Love",
+  "system": "PC (Windows)",
+  "type": "port",
+  "status": "released",
+  "targets": [
+    "Linux",
+    "Windows",
+    "PS3",
+    "PS4"
+  ],
+  "help": [
+    "Testing on real PS3 and PS4 hardware"
+  ],
+  "notes": "Unofficial reimplementation of the engine in C++17 for Linux, Windows, PS3 and PS4, with an original PT-BR translation. No game files are included; bring your own legitimate copy. Verified in emulators and a Windows VM; real console hardware is still untested. Built with AI assistance (OpenCode with GLM, Qwen in Google Colab and Muse), directed and tested by the author. Not affiliated with the rights holders."
+}
