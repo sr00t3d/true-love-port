@@ -1,5 +1,5 @@
 #!/bin/sh
-# TrueLove — Linux port installer (version 0.1.37)
+# TrueLove — Linux port installer (version 0.1.38)
 #
 # Builds the playable TrueLove folder on your computer using the
 # original files from YOUR copy of the game. No game files are
@@ -16,7 +16,7 @@
 # (the save is created in ~/.local/share/truelove).
 set -eu
 
-VERSAO="0.1.37"
+VERSAO="0.1.38"
 FORCE=0
 if [ "${1:-}" = "--force" ]; then FORCE=1; shift; fi
 

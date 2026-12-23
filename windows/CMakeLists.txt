@@ -7,7 +7,7 @@
 # No libfluidsynth and no soundfont: the default Windows timbre is
 # the core's tuned FM/OPL.
 cmake_minimum_required(VERSION 3.16)
-project(TrueLoveWindows VERSION 0.1.37 LANGUAGES CXX RC)
+project(TrueLoveWindows VERSION 0.1.38 LANGUAGES CXX RC)
 
 if(NOT WIN32)
     message(FATAL_ERROR

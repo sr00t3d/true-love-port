@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.10)
-project(TrueLoveLinuxPort VERSION 0.1.37)
+project(TrueLoveLinuxPort VERSION 0.1.38)
 
 # SDL2 is required for the playable app and the UI adapter; the DAT
 # inspector is standalone (headless).

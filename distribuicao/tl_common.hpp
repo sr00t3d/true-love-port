@@ -14,7 +14,7 @@
 #include <filesystem>
 namespace fs = std::filesystem;
 
-static const char* kVersao = "0.1.37";
+static const char* kVersao = "0.1.38";
 
 struct ArquivoJogo { const char* nome; uint64_t tamanho; const char* sha256; };
 static const ArquivoJogo kArquivosJogo[] = {

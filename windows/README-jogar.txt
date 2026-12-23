@@ -1,4 +1,4 @@
-TrueLove — Windows port (unofficial) 0.1.37
+TrueLove — Windows port (unofficial) 0.1.38
 ==========================================
 
 A native Windows reimplementation of the 1995 visual novel

@@ -59,6 +59,7 @@
 #include <array>
 #include <atomic>
 #include <cmath>
+#include <cstdarg>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -74,6 +75,8 @@
 #include <thread>
 #include <orbis/AudioOut.h>
 #include <orbis/Pad.h>
+#include <orbis/Sysmodule.h>
+#include <orbis/SystemService.h>
 #include <orbis/UserService.h>
 #include <orbis/VideoOut.h>
 #include <orbis/libkernel.h>
@@ -138,8 +141,33 @@ uint32_t nowMs() {
     return freq ? uint32_t(cnt * 1000 / freq) : 0;
 }
 
-// ---------- VideoOut presentation (from the minimal proof) ----------
+// Debug log on the console itself (/data/truelove/ps4-debug.log),
+// readable over FTP: on real hardware stdout is not visible, and the
+// first physical boot stayed on the system splash (pic1) while the
+// app ran behind it, so VideoOut results must be provable after.
+FILE* g_log = nullptr;
+void dlog(const char* fmt, ...) {
+    char buf[512];
+    va_list ap;
+    va_start(ap, fmt);
+    std::vsnprintf(buf, sizeof(buf), fmt, ap);
+    va_end(ap);
+    std::printf("%s", buf);
+    if (!g_log) {
+        g_log = std::fopen("/data/truelove/ps4-debug.log", "ab");
+        if (!g_log) g_log = std::fopen("/mnt/usb0/truelove-debug.log", "ab");
+    }
+    if (g_log) { std::fputs(buf, g_log); std::fflush(g_log); }
+}
+
+// ---------- VideoOut presentation ----------
+// Follows the OpenOrbis graphics sample path that is proven on real
+// hardware: flip equeue + wait for the flip, 1920x1080 cap, buffers
+// on 2 MB boundaries. The bench (shadPS4) accepted flips submitted
+// with no wait and unaligned second buffer; the physical console
+// kept the system splash on screen.
 int g_video = -1;
+OrbisKernelEqueue g_flipQueue = 0;
 int g_vw = 1920, g_vh = 1080;
 uint32_t* g_vbuf[2] = {nullptr, nullptr};
 int g_vidx = 0;
@@ -158,15 +186,31 @@ bool videoInit() {
         return false;
     }
     OrbisVideoOutResolutionStatus st {};
+    int reportedW = 0, reportedH = 0;
     if (sceVideoOutGetResolutionStatus(g_video, &st) == 0 &&
         st.width >= 640 && st.height >= 400) {
-        g_vw = int(st.width);
-        g_vh = int(st.height);
+        reportedW = int(st.width);
+        reportedH = int(st.height);
+        // Cap at 1280x720 (960x540 is rejected by RegisterBuffers on the physical console): the console scales the buffer to the TV,
+        // and the CPU nearest-neighbour scale of a 640x400 frame is
+        // the frame cost on the physical Jaguar cores (1920x1080
+        // buffers made the first physical test visibly slow).
+        g_vw = std::min(reportedW, 1280);
+        g_vh = std::min(reportedH, 720);
     }
-    std::printf("[truelove-ps4] VideoOut %dx%d\n", g_vw, g_vh);
+    dlog("[truelove-ps4] VideoOut reported %dx%d buffers %dx%d\n",
+         reportedW, reportedH, g_vw, g_vh);
+    // Flip queue, as in the sample: without waiting for flips the
+    // queue fills and the physical console never leaves the splash.
+    int qrc = sceKernelCreateEqueue(&g_flipQueue, "truelove flip queue");
+    int arc = qrc == 0
+                  ? sceVideoOutAddFlipEvent(g_flipQueue, g_video, nullptr)
+                  : -1;
+    dlog("[truelove-ps4] flip queue create=%d addEvent=%d\n", qrc, arc);
     const size_t bufSize = size_t(g_vw) * g_vh * 4;
     const size_t align = 0x200000;
-    const size_t total = ((bufSize * 2 + align - 1) / align) * align;
+    const size_t stride = ((bufSize + align - 1) / align) * align;
+    const size_t total = stride * 2;
     off_t off = 0;
     int rc = sceKernelAllocateDirectMemory(
         0, sceKernelGetDirectMemorySize(), total, align, 3, &off);
@@ -181,18 +225,28 @@ bool videoInit() {
         return false;
     }
     g_vbuf[0] = static_cast<uint32_t*>(mem);
-    g_vbuf[1] = reinterpret_cast<uint32_t*>(static_cast<char*>(mem) + bufSize);
+    g_vbuf[1] = reinterpret_cast<uint32_t*>(static_cast<char*>(mem) + stride);
     OrbisVideoOutBufferAttribute attr {};
     sceVideoOutSetBufferAttribute(&attr, 0x80000000,
                                   ORBIS_VIDEO_OUT_TILING_MODE_LINEAR, 0,
                                   g_vw, g_vh, g_vw);
     void* bufs[2] = {g_vbuf[0], g_vbuf[1]};
     rc = sceVideoOutRegisterBuffers(g_video, 0, bufs, 2, &attr);
+    dlog("[truelove-ps4] RegisterBuffers rc=%d\n", rc);
     if (rc < 0) {
         std::printf("[truelove-ps4] RegisterBuffers %d\n", rc);
         return false;
     }
     sceVideoOutSetFlipRate(g_video, ORBIS_VIDEO_OUT_FLIP_60HZ);
+    // Dismiss the system splash (pic1). Without this the physical
+    // console keeps the splash on screen forever while the app runs
+    // behind it -- flips succeed, nothing is visible. The bench
+    // (shadPS4) has no splash, so it never showed. Same call as the
+    // OpenOrbis piglet sample setup.
+    const uint32_t mrc = sceSysmoduleLoadModuleInternal(
+        ORBIS_SYSMODULE_INTERNAL_SYSTEM_SERVICE);
+    const int32_t hrc = sceSystemServiceHideSplashScreen();
+    dlog("[truelove-ps4] hide splash loadModule=%u hide=%d\n", mrc, hrc);
     return true;
 }
 
@@ -202,27 +256,105 @@ bool videoInit() {
 // (there is no window; it shifts the presented frame).
 void present(const Surface& frame, std::pair<int, int> shake) {
     if (g_video < 0) return;
-    uint32_t* px = g_vbuf[g_vidx];
+    const uint32_t presentStart = nowMs();
+    // Scale into cached staging RAM, then one sequential memcpy to
+    // the VideoOut buffer: per-pixel writes straight into direct
+    // (GPU) memory measured 43 ms/frame on the physical console.
+    static std::vector<uint32_t> stage;
+    if (int(stage.size()) != g_vw * g_vh) stage.assign(size_t(g_vw) * g_vh, 0);
+    uint32_t* px = stage.data();
     int dw = g_vw, dh = dw * kGameH / kGameW;
     if (dh > g_vh) { dh = g_vh; dw = dh * kGameW / kGameH; }
     const int ox = (g_vw - dw) / 2 + shake.first * dw / kGameW;
     const int oy = (g_vh - dh) / 2 + shake.second * dh / kGameH;
-    for (int i = 0; i < g_vw * g_vh; ++i) px[i] = packRgb(8, 8, 14);
+    // Clear only the letterbox bars, not the whole buffer, and reuse
+    // a scaled row when the source row repeats (720/400 = 1.8x, so
+    // most rows repeat): the physical CPU pays per pixel here.
+    const uint32_t bar = packRgb(8, 8, 14);
+    for (int y = 0; y < g_vh; ++y) {
+        uint32_t* dst = &px[size_t(y) * g_vw];
+        if (y < oy || y >= oy + dh) {
+            for (int x = 0; x < g_vw; ++x) dst[x] = bar;
+        } else {
+            for (int x = 0; x < ox && x < g_vw; ++x) dst[x] = bar;
+            for (int x = std::max(ox + dw, 0); x < g_vw; ++x) dst[x] = bar;
+        }
+    }
+    static std::vector<int> xmap;
+    static int xmapDw = 0;
+    if (xmapDw != dw) {
+        xmap.assign(dw, 0);
+        for (int x = 0; x < dw; ++x) xmap[x] = x * kGameW / dw;
+        xmapDw = dw;
+    }
+    int prevSy = -1;
+    const uint32_t* prevRow = nullptr;
     for (int y = 0; y < dh; ++y) {
         const int sy = y * kGameH / dh;
         const int dy = oy + y;
         if (dy < 0 || dy >= g_vh) continue;
         uint32_t* dst = &px[size_t(dy) * g_vw];
+        if (sy == prevSy && prevRow && ox >= 0 && ox + dw <= g_vw) {
+            std::memcpy(dst + ox, prevRow, size_t(dw) * sizeof(uint32_t));
+            continue;
+        }
         const Rgba* src = &frame.px[size_t(sy) * kGameW];
         for (int x = 0; x < dw; ++x) {
             const int dx = ox + x;
             if (dx < 0 || dx >= g_vw) continue;
-            const Rgba c = src[x * kGameW / dw];
+            const Rgba c = src[xmap[x]];
             dst[dx] = packRgb(c.r, c.g, c.b);
         }
+        prevSy = sy;
+        prevRow = (ox >= 0 && ox + dw <= g_vw) ? dst + ox : nullptr;
     }
-    sceVideoOutSubmitFlip(g_video, g_vidx, ORBIS_VIDEO_OUT_FLIP_VSYNC,
-                          ++g_flipId);
+    std::memcpy(g_vbuf[g_vidx], px, size_t(g_vw) * g_vh * sizeof(uint32_t));
+    const int64_t flipId = ++g_flipId;
+    const int rc = sceVideoOutSubmitFlip(
+        g_video, g_vidx, ORBIS_VIDEO_OUT_FLIP_VSYNC, flipId);
+    if (flipId <= 5 || rc < 0) {
+        OrbisVideoOutFlipStatus fs {};
+        const int frc = sceVideoOutGetFlipStatus(g_video, &fs);
+        dlog("[truelove-ps4] flip %lld rc=%d statusRc=%d flipArg=%lld "
+             "pending=%d gpuPending=%d current=%d\n",
+             (long long)flipId, rc, frc, (long long)fs.flipArg,
+             fs.numFlipPending, fs.numGpuFlipPending, fs.currentBuffer);
+    }
+    // No flip wait: on the physical console flips succeed queued
+    // (proven in the 0.05 debug log; the stuck splash was the
+    // missing hide call, not the flip path), and waiting on the
+    // flip equeue made the game visibly slow. Pace to ~60 Hz here
+    // instead: present is called once per loop iteration.
+    static uint32_t lastPresentEnd = 0;
+    static uint32_t presentMsSum = 0, presentMsMax = 0;
+    static uint32_t intervalSum = 0, intervalMax = 0;
+    const uint32_t presentMs = nowMs() - presentStart;
+    presentMsSum += presentMs;
+    presentMsMax = std::max(presentMsMax, presentMs);
+    if (lastPresentEnd) {
+        const uint32_t interval = presentStart - lastPresentEnd;
+        intervalSum += interval;
+        intervalMax = std::max(intervalMax, interval);
+    }
+    if (flipId % 300 == 0) {
+        OrbisVideoOutFlipStatus fs {};
+        sceVideoOutGetFlipStatus(g_video, &fs);
+        dlog("[truelove-ps4] present avg=%ums max=%ums interval "
+             "avg=%ums max=%ums flipArg=%lld pending=%d\n",
+             presentMsSum / 300, presentMsMax, intervalSum / 300,
+             intervalMax, (long long)fs.flipArg, fs.numFlipPending);
+        presentMsSum = 0;
+        presentMsMax = 0;
+        intervalSum = 0;
+        intervalMax = 0;
+    }
+    // Pace at 17 ms, just over the 16.7 ms vsync: pacing under it
+    // lets the flip queue build to two pending frames, which is
+    // felt as cursor latency on the physical console.
+    const uint32_t elapsed = nowMs() - lastPresentEnd;
+    if (lastPresentEnd && elapsed < 17)
+        sceKernelUsleep((17 - elapsed) * 1000);
+    lastPresentEnd = nowMs();
     g_vidx = 1 - g_vidx;
 }
 
@@ -663,14 +795,17 @@ struct AudioOut {
 void audioThread(AudioOut* out, int32_t handle) {
     int16_t buf[256 * 2];
     for (;;) {
-        // One lock per 256-frame block, not per sample.
-        std::lock_guard<std::mutex> lock(out->effectMutex);
-        for (int i = 0; i < 256; ++i) {
-            const int effect = out->nextEffectSample();
-            const int v = int(out->nextMusicSample()) + effect * 3 / 4;
-            const int16_t smp = int16_t(std::clamp(v, -32767, 32767));
-            buf[i * 2] = smp;
-            buf[i * 2 + 1] = smp;
+        {
+            // One lock per 256-frame block, not per sample, and never
+            // held across the blocking output wait below.
+            std::lock_guard<std::mutex> lock(out->effectMutex);
+            for (int i = 0; i < 256; ++i) {
+                const int effect = out->nextEffectSample();
+                const int v = int(out->nextMusicSample()) + effect * 3 / 4;
+                const int16_t smp = int16_t(std::clamp(v, -32767, 32767));
+                buf[i * 2] = smp;
+                buf[i * 2 + 1] = smp;
+            }
         }
         sceAudioOutOutput(handle, nullptr);
         if (sceAudioOutOutput(handle, buf) < 0) {
@@ -869,7 +1004,9 @@ int main(int argc, char* argv[]) {
     (void)argc;
     (void)argv;
     std::setvbuf(stdout, nullptr, _IONBF, 0);
-    std::printf("[truelove-ps4] full VM starting\n");
+    { FILE* t = std::fopen("/data/truelove/ps4-debug.log", "wb");
+      if (t) std::fclose(t); }
+    dlog("[truelove-ps4] full VM starting (physical-console build)\n");
 
     // ---- external game files ----
     static const char* kDirs[] = {"/data/truelove/", "/mnt/usb0/truelove/",
@@ -1125,8 +1262,8 @@ int main(int argc, char* argv[]) {
             setMouseMode(!ctl.mouseMode, "r3");
         if (pressed & ORBIS_PAD_BUTTON_OPTIONS) ctl.helpOpen = !ctl.helpOpen;
         if (ctl.mouseMode && !ctl.mouseByTouch) {
-            ctl.cursorX = std::clamp(ctl.cursorX + st.ax * 6.0f, 0.0f, 624.0f);
-            ctl.cursorY = std::clamp(ctl.cursorY + st.ay * 6.0f, 0.0f, 384.0f);
+            ctl.cursorX = std::clamp(ctl.cursorX + st.ax * 10.0f, 0.0f, 624.0f);
+            ctl.cursorY = std::clamp(ctl.cursorY + st.ay * 10.0f, 0.0f, 384.0f);
         }
         const bool dpadPressed = pressed & (ORBIS_PAD_BUTTON_UP |
             ORBIS_PAD_BUTTON_DOWN | ORBIS_PAD_BUTTON_LEFT |
@@ -1201,7 +1338,7 @@ int main(int argc, char* argv[]) {
         Surface frame = selectorRender.frame();
         ctl.drawOverlay(frame, false);
         present(frame, {0, 0});
-        sceKernelUsleep(16000);
+        sceKernelUsleep(1000); // flip wait paces vsync
     }
     const LangOpt lang = options[size_t(*chosen)];
     ctl.pt = lang.code == "pt-br";
@@ -1254,6 +1391,38 @@ int main(int argc, char* argv[]) {
     auto resources = std::make_shared<ResourceService>(
         ResourceService::Archives{gameDir + "MRS", gameDir + "MIDI",
                                   gameDir + "EFF", scriptPath});
+    // Warm the resource cache before the opening animation: on the
+    // physical console the first frames hitched (loop interval
+    // spikes of 75-133 ms) while graphics decoded on demand and
+    // the FM BGM render competed for CPU. Decoding every MRS image
+    // up front moves that cost to a short pause after the language
+    // selector, before the curtain opens.
+    {
+        const uint32_t warmStart = nowMs();
+        size_t warmed = 0;
+        if (auto cat = resources->catalog(); cat.ok()) {
+            for (const auto& entry : *cat.value) {
+                bool ok = false;
+                switch (entry.kind) {
+                case ResourceKind::Mrs:
+                    ok = resources->loadMrs(entry.name).ok();
+                    break;
+                case ResourceKind::Midi:
+                    ok = resources->loadMidi(entry.name).ok();
+                    break;
+                case ResourceKind::Wav:
+                    ok = resources->loadWav(entry.name).ok();
+                    break;
+                case ResourceKind::Page:
+                    ok = resources->loadPage(entry.name).ok();
+                    break;
+                }
+                if (ok) ++warmed;
+            }
+        }
+        dlog("[truelove-ps4] resource warm-up %zu resources in %u ms\n",
+             warmed, nowMs() - warmStart);
+    }
     RenderService renderer(resources);
     renderer.setPortuguese(lang.code == "pt-br");
     AudioService audio(resources);
@@ -1265,20 +1434,33 @@ int main(int argc, char* argv[]) {
     // Main console port: same path on real hardware and on the
     // bench. Initial UserService user, as with the pad.
     int32_t audioHandle = -1;
-    if (sceAudioOutInit() == 0) {
-        int32_t audioUser = 0;
+    const int32_t audioInitRc = sceAudioOutInit();
+    int32_t audioUser = 0;
+    if (audioInitRc == 0) {
         sceUserServiceGetInitialUser(&audioUser);
         audioHandle = sceAudioOutOpen(
             audioUser, ORBIS_AUDIO_OUT_PORT_TYPE_MAIN, 0, 256, 48000,
             ORBIS_AUDIO_OUT_PARAM_FORMAT_S16_STEREO);
+        if (audioHandle <= 0) {
+            // The OpenOrbis audio-wav sample opens the main port as
+            // the system user; retry that way before giving up.
+            const int32_t retry = sceAudioOutOpen(
+                ORBIS_USER_SERVICE_USER_ID_SYSTEM,
+                ORBIS_AUDIO_OUT_PORT_TYPE_MAIN, 0, 256, 48000,
+                ORBIS_AUDIO_OUT_PARAM_FORMAT_S16_STEREO);
+            dlog("[truelove-ps4] audio open user=%d handle=%d, "
+                 "system-user retry handle=%d\n",
+                 audioUser, audioHandle, retry);
+            audioHandle = retry;
+        }
     }
     const bool audioOk = audioHandle > 0;
     std::thread audioWorker;
     if (audioOk) audioWorker = std::thread(audioThread, &audioOut, audioHandle);
-    std::printf("[truelove-ps4] audio %s sceAudioOut 48000 Hz 2 channels "
-                "handle=%d backend=%s\n",
-                audioOk ? "open" : "failed", audioHandle,
-                audio.backendName().c_str());
+    dlog("[truelove-ps4] audio %s initRc=%d user=%d handle=%d "
+         "sceAudioOut 48000 Hz 2 channels backend=%s\n",
+         audioOk ? "open" : "failed", audioInitRc, audioUser, audioHandle,
+         audio.backendName().c_str());
 
     UiService ui(vm);
     ui.setViewport(1280, 800, 1.0);
@@ -1337,10 +1519,11 @@ int main(int argc, char* argv[]) {
                 audioOut.gain.store(audio.volume() / 1000.0);
                 audioOut.primed.store(false);
                 audioOut.musicOn.store(true);
-                std::printf("[truelove-ps4] BGM name=%s dur=%.0fs backend=%s\n",
-                            audio.musicName().c_str(),
-                            audio.musicDurationSec(),
-                            audio.backendName().c_str());
+                dlog("[truelove-ps4] BGM name=%s dur=%.0fs backend=%s "
+                     "gain=%.3f callbacks=%u\n",
+                     audio.musicName().c_str(), audio.musicDurationSec(),
+                     audio.backendName().c_str(), audioOut.gain.load(),
+                     audioOut.callbacks.load());
             } else if (k == AudioKind::SeStart || k == AudioKind::WavPlay ||
                        (k == AudioKind::WavLoad && step.audio->playNow)) {
                 bool loop = false;
@@ -1491,8 +1674,8 @@ int main(int argc, char* argv[]) {
             setMouseMode(!ctl.mouseMode, "r3");
         if (pressed & ORBIS_PAD_BUTTON_OPTIONS) ctl.helpOpen = !ctl.helpOpen;
         if (ctl.mouseMode && !ctl.mouseByTouch) {
-            ctl.cursorX = std::clamp(ctl.cursorX + st.ax * 6.0f, 0.0f, 624.0f);
-            ctl.cursorY = std::clamp(ctl.cursorY + st.ay * 6.0f, 0.0f, 384.0f);
+            ctl.cursorX = std::clamp(ctl.cursorX + st.ax * 10.0f, 0.0f, 624.0f);
+            ctl.cursorY = std::clamp(ctl.cursorY + st.ay * 10.0f, 0.0f, 384.0f);
         }
         const bool dpadPressed = pressed & (ORBIS_PAD_BUTTON_UP |
             ORBIS_PAD_BUTTON_DOWN | ORBIS_PAD_BUTTON_LEFT |
@@ -1707,20 +1890,25 @@ int main(int argc, char* argv[]) {
         ctl.drawOverlay(presented, ui.waitingClickTarget());
         present(presented, renderer.shakeOffset());
         if (++frame % 600 == 0)
-            std::printf("[truelove-ps4] frame %u member=%s pc=0x%zx "
-                        "state=%s mode=%s focus=%d/%zu audio_cb=%u bgm=%s\n",
-                        frame, vm.currentMemberName().c_str(), vm.pc(),
-                        uiStateName(ui.state()),
-                        ctl.mouseMode ? "mouse_support" : "controller",
-                        ctl.focusIdx, ctl.items.size(),
-                        audioOut.callbacks.load(),
-                        audio.musicName().c_str());
+            dlog("[truelove-ps4] frame %u member=%s pc=0x%zx "
+                 "state=%s mode=%s focus=%d/%zu audio_cb=%u musicOn=%d "
+                 "gain=%.3f streamAvail=%zu/%zu underrun=%llu bgm=%s\n",
+                 frame, vm.currentMemberName().c_str(), vm.pc(),
+                 uiStateName(ui.state()),
+                 ctl.mouseMode ? "mouse_support" : "controller",
+                 ctl.focusIdx, ctl.items.size(),
+                 audioOut.callbacks.load(),
+                 audioOut.musicOn.load() ? 1 : 0, audioOut.gain.load(),
+                 audio.musicStreamAvailableFrames(),
+                 audio.musicStreamTotalFrames(),
+                 (unsigned long long)audio.musicStreamUnderrunFrames(),
+                 audio.musicName().c_str());
         if (r.kind == VmStepKind::Halted || r.kind == VmStepKind::Error) {
             std::printf("[truelove-ps4] VM stopped: %s\n", r.detail.c_str());
             if (route && !autopilotDone)
                 std::printf("[truelove-ps4] AUTOPILOT_DONE vm_stopped=1\n");
             return r.kind == VmStepKind::Error ? 1 : 0;
         }
-        sceKernelUsleep(16000);
+        sceKernelUsleep(1000); // flip wait paces vsync
     }
 }

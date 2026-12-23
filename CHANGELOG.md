@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.1.38
+
+- PS4 tested on real base-model hardware (GoldHEN console,
+  installed through the Package Installer): the system splash is
+  now dismissed by the app, the audio port opens as the system
+  user when the initial user fails, frames are staged in cached
+  RAM and copied to the VideoOut buffer with one memcpy (per-pixel
+  writes into direct memory measured 43 ms/frame on hardware),
+  buffers are 1280x720, presentation is paced just over vsync so
+  the flip queue does not add cursor latency, the analogue cursor
+  is faster, and all resources are decoded up front so the
+  opening animation does not hitch on demand. Measured on
+  hardware: about 59 fps, present 4-6 ms/frame, a small residual
+  hitch in the opening animation. A debug log is written to
+  /data/truelove/ps4-debug.log.
+
 ## 0.1.37
 
 - Scene signs in perspective are now translated in Portuguese:

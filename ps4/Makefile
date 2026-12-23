@@ -13,13 +13,13 @@
 # copied from the toolchain at build time; they do not live in the repo.
 
 TITLE       := TrueLove PS4
-VERSION     := 0.04
+VERSION     := 0.14
 TITLE_ID    := TRUL00001
 CONTENT_ID  := IV0000-TRUL00001_00-TRUELOVEPS400000
 
 LIBS        := -lc -lkernel -lc++ -lc++experimental -lpthread \
                -lSceUserService -lSceVideoOut \
-               -lSceAudioOut -lScePad -lSceSysmodule -lSceFreeType
+               -lSceAudioOut -lScePad -lSceSysmodule -lSceFreeType -lSceSystemService
 
 SRC_INC     ?= ../src
 DATEBR      ?= ../lang/pt-br-propria/Datebr

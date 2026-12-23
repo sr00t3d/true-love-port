@@ -161,11 +161,19 @@ autopilot `en`, `pt`, `bj` and `cg` routes (bench only, see
 above) were played headless with captures in
 `<state>/captures/`.
 
-**Unproven without a physical console:** a real pad/touchpad in
-hand, audible audio on the console/TV, hardware performance, real
-`/data` and USB with GoldHEN, `.pkg` installation through the
-Package Installer and suspend/resume behaviour. None of that is
-declared proven from the emulator.
+**Tested on real base-model PS4 hardware** (GoldHEN console,
+installed through the Package Installer, game files in
+`/data/truelove/`): the system splash is dismissed, the language
+selector, opening animation and title render, DualShock 4 focus
+and the support cursor respond, BGM and effects sound on the TV,
+and gameplay runs at about 59 fps (present 4-6 ms/frame) with a
+small residual hitch in the opening animation. The physical
+console taught what the bench could not: the splash must be
+hidden by the app, the audio port opens as the system user, and
+per-pixel writes into VideoOut memory cost 43 ms/frame, so the
+frame is staged in cached RAM and copied with one memcpy.
+**Still unproven:** PS4 Pro, USB as the game-files source,
+suspend/resume and a full playthrough on hardware.
 
 ## Build
 

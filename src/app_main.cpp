@@ -46,7 +46,7 @@
 
 namespace fs = std::filesystem;
 
-static constexpr const char* kVersion = "0.1.37";
+static constexpr const char* kVersion = "0.1.38";
 
 static void usage() {
     std::cout <<

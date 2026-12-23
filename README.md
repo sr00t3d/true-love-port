@@ -6,7 +6,7 @@ and reimplementing its engine in C++17. No emulator, no Wine: the
 original script bytecode runs on a reimplemented virtual machine, with
 native rendering, input and audio. The same core runs on four
 platforms, **Linux**, **Windows**, **PlayStation 3** and
-**PlayStation 4**, at version **0.1.37**.
+**PlayStation 4**, at version **0.1.38**.
 
 > **No game data is included.** This repository contains only the port
 > source code. You must supply the original game files from your own
@@ -78,9 +78,13 @@ build and both `.exe` files, and the PS3/PS4 `.pkg` files generated
 by the converter are tested in a clean Windows 11 virtual machine
 and in the RPCS3/shadPS4 emulators (language selector, title, name
 entry, opening, schedule in English and Portuguese, SYSTEM
-save/load, main menu). **Real PS3/PS4 hardware and SmartScreen
-behaviour for a downloaded unsigned executable remain unproven**.
-Emulators and the VM are test benches, not the consoles. See [Known limitations](#known-limitations).
+save/load, main menu). **The PS4 build is also tested on real
+base-model PS4 hardware** (installed through the Package Installer
+on a GoldHEN console: language selector, opening animation, title,
+controller focus and cursor, sound on the TV, gameplay into the
+schedule). **Real PS3 hardware and SmartScreen behaviour for a
+downloaded unsigned executable remain unproven**. Emulators and the
+VM are test benches, not the consoles. See [Known limitations](#known-limitations).
 
 ## What was reverse engineered
 
@@ -279,11 +283,14 @@ they are absent, a skip is never counted as a pass. All fixtures in
   and antivirus facing an unsigned downloaded executable,
   performance, is still unproven. The executable is not signed.
   macOS is untested.
-- PS3 and PS4 are proven only on the emulator benches (RPCS3 and
-  shadPS4). Real hardware, installing the `.pkg` via HEN/CFW or
-  GoldHEN, physical controllers and touchpad, picture and sound on
-  a TV, performance, USB/`/data` behaviour, suspend/resume, is
-  unproven until it runs on the consoles themselves.
+- PS4 is tested on real base-model hardware (GoldHEN, Package
+  Installer, DualShock 4 focus and cursor, sound on the TV, about
+  59 fps with a small residual hitch in the opening animation).
+  PS4 Pro, USB as the game-files source and suspend/resume are
+  unproven. PS3 is proven only on the RPCS3 bench: real hardware,
+  installing the `.pkg` via HEN/CFW, physical controller, picture
+  and sound on a TV and performance are unproven until it runs on
+  the console itself.
 
 Maintenance notes, compatibility matrix and support policy:
 [`docs/MAINTENANCE.md`](docs/MAINTENANCE.md). Version history:
@@ -339,7 +346,7 @@ LGPL-2.1-or-later, optional system soundfont not included), see
 Página do projeto: [perciocastelo.com.br/projetos/br/truelove-port.html](https://perciocastelo.com.br/projetos/br/truelove-port.html)
 
 Port nativo do visual novel *True Love* (1995) para **Linux,
-Windows, PS3 e PS4** (versão 0.1.37, mesmo núcleo), feito por
+Windows, PS3 e PS4** (versão 0.1.38, mesmo núcleo), feito por
 engenharia reversa do executável original: VM de script própria,
 renderização fiel às superfícies indexadas do original, áudio
 MIDI/EFF, sistema de save compatível, controle como padrão nos
@@ -368,8 +375,11 @@ os dois `.exe` numa VM Windows 11 limpa (seletor, título, nome,
 abertura, agenda EN/PT, save/load); pkg PS3 do conversor
 instalado e iniciado no RPCS3; pkg PS4 do
 conversor extraído e iniciado no shadPS4 até o menu principal.
-**Hardware real de PS3/PS4 e SmartScreen em download seguem sem
-prova.** O código do port é MIT (Copyright Percio Castelo); a
+**A versão PS4 também foi testada em hardware real de PS4 base**
+(instalada pelo Package Installer num console com GoldHEN: seletor
+de idioma, animação de abertura, título, foco e cursor do controle,
+som na TV e jogabilidade até a agenda). **Hardware real de PS3 e
+SmartScreen em download seguem sem prova.** O código do port é MIT (Copyright Percio Castelo); a
 tradução é obra derivada do texto original, cujos direitos
 pertencem aos seus detentores, sem afiliação, e não está sob a
 MIT. Build e uso nos comandos acima; limites honestos na seção
@@ -379,13 +389,13 @@ MIT. Build e uso nos comandos acima; limites honestos na seção
 
 For most Linux players the installer above
 (`TrueLove-Linux-instalar.sh`) is the easier path. The raw
-`TrueLove-0.1.37-x86_64.AppImage` is a single-file build: put it in
+`TrueLove-0.1.38-x86_64.AppImage` is a single-file build: put it in
 the same folder as your own game files (DATE, DATG, MRS, MIDI, EFF,
 SAVE, END) and run it, or point it at the folder:
 
 ```bash
-./TrueLove-0.1.37-x86_64.AppImage
-./TrueLove-0.1.37-x86_64.AppImage --game-dir /path/to/game
+./TrueLove-0.1.38-x86_64.AppImage
+./TrueLove-0.1.38-x86_64.AppImage --game-dir /path/to/game
 ```
 
 No game assets or soundfont are inside the AppImage. The port's
